@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/Container";
-import { CatalogCategoryGrid } from "@/components/store/catalog/CatalogCategoryGrid";
+import { CatalogCategoryNav } from "@/components/store/catalog/CatalogCategoryNav";
 import { CatalogEmptyState } from "@/components/store/catalog/CatalogEmptyState";
 import { CatalogFilterDrawer } from "@/components/store/catalog/CatalogFilterDrawer";
 import { CatalogFilterForm } from "@/components/store/catalog/CatalogFilterForm";
@@ -39,7 +39,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   return (
     <Container as="div" className="py-8 sm:py-10 lg:py-12">
       <CatalogHero />
-      <CatalogCategoryGrid categories={categories} />
+      <CatalogCategoryNav categories={categories} params={params} />
 
       <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="hidden lg:block">

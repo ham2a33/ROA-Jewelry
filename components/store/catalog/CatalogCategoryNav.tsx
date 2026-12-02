@@ -17,16 +17,16 @@ export function CatalogCategoryNav({
   return (
     <nav
       aria-label="Категории каталога"
-      className="-mx-4 mt-6 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+      className="-mx-4 mt-6 overflow-x-auto border-y border-border/70 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
-      <ul className="flex min-w-max items-center gap-2 pb-1 sm:gap-2.5">
+      <ul className="flex min-w-max items-center gap-7 sm:gap-9">
         <li>
           <Link
             className={cn(
-              "inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "relative inline-flex min-h-12 items-center py-1 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-14 sm:text-[0.9375rem]",
               !activeCategory
-                ? "border-foreground/15 bg-foreground text-background"
-                : "border-border/80 bg-card text-foreground hover:border-foreground/20 hover:bg-muted/60",
+                ? "text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
             href={buildCatalogUrl({
               search: params.search,
@@ -47,10 +47,10 @@ export function CatalogCategoryNav({
             <li key={category.id}>
               <Link
                 className={cn(
-                  "inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  "relative inline-flex min-h-12 items-center py-1 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-14 sm:text-[0.9375rem]",
                   isActive
-                    ? "border-foreground/15 bg-foreground text-background"
-                    : "border-border/80 bg-card text-foreground hover:border-foreground/20 hover:bg-muted/60",
+                    ? "text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
                 href={buildCatalogUrl({
                   search: params.search,
