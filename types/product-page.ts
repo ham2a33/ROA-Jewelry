@@ -21,6 +21,9 @@ export type ProductPageVariant = {
   sku: string;
   price: string | null;
   stock: number;
+  size: string | null;
+  colorName: string | null;
+  colorHex: string | null;
   image: MediaRef | null;
   isActive: boolean;
   sortOrder: number;
@@ -43,6 +46,8 @@ export type ProductPageData = {
   isNew: boolean;
   isBestseller: boolean;
   isFeatured: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   category: ProductPageCategory;
   images: ProductPageImage[];
   variants: ProductPageVariant[];

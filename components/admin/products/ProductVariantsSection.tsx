@@ -19,38 +19,83 @@ type VariantRow = {
   price: string;
   stock: number;
   isActive: boolean;
+  size: string;
+  colorName: string;
+  colorHex: string;
   image: AdminMediaPickerValue;
 };
 
 type ProductVariantsSectionProps = {
   productId: string;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   variants: VariantRow[];
 };
 
-export function ProductVariantsSection({
-  productId,
-  variants: initialVariants,
-}: ProductVariantsSectionProps) {
-  const router = useRouter();
-  const [variants, setVariants] = useState(initialVariants);
-  const [draft, setDraft] = useState<VariantRow>({
+function emptyVariant(): VariantRow {
+  return {
     name: "",
     sku: "",
     price: "",
     stock: 0,
     isActive: true,
+    size: "",
+    colorName: "",
+    colorHex: "#D4AF37",
     image: null,
-  });
+  };
+}
+
+function makeVariantName(
+  variant: VariantRow,
+  hasSizeOptions: boolean,
+  hasColorOptions: boolean,
+) {
+  if (!hasSizeOptions && !hasColorOptions) {
+    return variant.name.trim();
+  }
+
+  return [
+    hasSizeOptions ? `Размер: ${variant.size.trim()}` : null,
+    hasColorOptions ? `Цвет: ${variant.colorName.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function ProductVariantsSection({
+  productId,
+  hasSizeOptions,
+  hasColorOptions,
+  variants: initialVariants,
+}: ProductVariantsSectionProps) {
+  const router = useRouter();
+  const [variants, setVariants] = useState(initialVariants);
+  const [draft, setDraft] = useState<VariantRow>(emptyVariant);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const isStructured = hasSizeOptions || hasColorOptions;
 
-  function saveVariant(variant: VariantRow) {
+  function updateVariant(index: number, patch: Partial<VariantRow>) {
+    setVariants((current) =>
+      current.map((variant, rowIndex) =>
+        rowIndex === index ? { ...variant, ...patch } : variant,
+      ),
+    );
+  }
+
+  function saveVariant(variant: VariantRow, onSuccess?: () => void) {
+    setMessage(null);
     startTransition(async () => {
       const actionResult = await runClientAction(() =>
         upsertProductVariant({
           ...variant,
+          name: makeVariantName(variant, hasSizeOptions, hasColorOptions),
           productId,
           price: variant.price || null,
+          size: hasSizeOptions ? variant.size.trim() : null,
+          colorName: hasColorOptions ? variant.colorName.trim() : null,
+          colorHex: hasColorOptions ? variant.colorHex.trim() : null,
           imageId: variant.image?.id ?? null,
         }),
       );
@@ -58,55 +103,29 @@ export function ProductVariantsSection({
         setMessage(actionResult.message);
         return;
       }
-      const result = actionResult.value;
-      if (!result.success) {
-        setMessage(result.message);
+      if (!actionResult.value.success) {
+        setMessage(actionResult.value.message);
         return;
       }
       setMessage("Вариант сохранён");
+      onSuccess?.();
       router.refresh();
     });
   }
 
-  function handleVariantImageChange(variantId: string | undefined, image: AdminMediaPickerValue) {
-    if (!variantId) {
+  function saveImage(variant: VariantRow, image: AdminMediaPickerValue) {
+    if (!variant.id) {
       return;
     }
-
+    const updated = { ...variant, image };
     setVariants((rows) =>
-      rows.map((row) => (row.id === variantId ? { ...row, image } : row)),
+      rows.map((row) => (row.id === variant.id ? updated : row)),
     );
-
-    const variant = variants.find((row) => row.id === variantId);
-    if (!variant) {
-      return;
-    }
-
-    startTransition(async () => {
-      const actionResult = await runClientAction(() =>
-        upsertProductVariant({
-          ...variant,
-          productId,
-          price: variant.price || null,
-          imageId: image?.id ?? null,
-        }),
-      );
-      if (!actionResult.ok) {
-        setMessage(actionResult.message);
-        return;
-      }
-      const result = actionResult.value;
-      setMessage(
-        result.success ? "Фото варианта сохранено" : result.message,
-      );
-      if (result.success) {
-        router.refresh();
-      }
-    });
+    saveVariant(updated);
   }
 
   function removeVariant(variantId: string) {
-    if (!confirm("Удалить вариант?")) {
+    if (!confirm("Удалить комбинацию?")) {
       return;
     }
     startTransition(async () => {
@@ -122,153 +141,180 @@ export function ProductVariantsSection({
         return;
       }
       setVariants((current) => current.filter((item) => item.id !== variantId));
+      setMessage("Комбинация удалена");
       router.refresh();
     });
   }
 
+  function renderVariantEditor(variant: VariantRow, index?: number) {
+    const isDraft = index === undefined;
+    const update = (patch: Partial<VariantRow>) =>
+      isDraft
+        ? setDraft((current) => ({ ...current, ...patch }))
+        : updateVariant(index, patch);
+
+    return (
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+        {hasSizeOptions ? (
+          <label className="text-xs text-neutral-600">
+            Размер
+            <input
+              value={variant.size}
+              onChange={(event) => update({ size: event.target.value })}
+              placeholder="Например, 18"
+              className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+            />
+          </label>
+        ) : null}
+        {hasColorOptions ? (
+          <>
+            <label className="text-xs text-neutral-600">
+              Цвет
+              <input
+                value={variant.colorName}
+                onChange={(event) => update({ colorName: event.target.value })}
+                placeholder="Серебро"
+                className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+              />
+            </label>
+            <label className="text-xs text-neutral-600">
+              HEX цвета
+              <div className="mt-1 flex gap-2">
+                <input
+                  type="color"
+                  aria-label="Выбрать цвет"
+                  value={/^#[\da-fA-F]{6}$/.test(variant.colorHex) ? variant.colorHex : "#D4AF37"}
+                  onChange={(event) => update({ colorHex: event.target.value.toUpperCase() })}
+                  className="h-9 w-10 cursor-pointer rounded border border-neutral-200 bg-white p-1"
+                />
+                <input
+                  value={variant.colorHex}
+                  onChange={(event) => update({ colorHex: event.target.value.toUpperCase() })}
+                  placeholder="#D4AF37"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+                />
+              </div>
+            </label>
+          </>
+        ) : null}
+        {!isStructured ? (
+          <label className="text-xs text-neutral-600">
+            Вариант
+            <input
+              value={variant.name}
+              onChange={(event) => update({ name: event.target.value })}
+              placeholder="Например, 18 или серебро"
+              className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+            />
+          </label>
+        ) : null}
+        <label className="text-xs text-neutral-600">
+          SKU
+          <input
+            value={variant.sku}
+            onChange={(event) => update({ sku: event.target.value })}
+            placeholder="SKU варианта"
+            className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+          />
+        </label>
+        <label className="text-xs text-neutral-600">
+          Цена (пусто = цена товара)
+          <input
+            value={variant.price}
+            onChange={(event) => update({ price: event.target.value })}
+            placeholder="Цена"
+            className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+          />
+        </label>
+        <label className="text-xs text-neutral-600">
+          Остаток
+          <input
+            type="number"
+            min={0}
+            value={variant.stock}
+            onChange={(event) => update({ stock: Number(event.target.value) })}
+            className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+          />
+        </label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm text-neutral-700">
+          <input
+            type="checkbox"
+            checked={variant.isActive}
+            onChange={(event) => update({ isActive: event.target.checked })}
+          />
+          Активен
+        </label>
+        {isDraft ? (
+          <AdminButton
+            size="sm"
+            disabled={isPending}
+            onClick={() =>
+              saveVariant(draft, () => setDraft(emptyVariant()))
+            }
+          >
+            Добавить комбинацию
+          </AdminButton>
+        ) : (
+          <div className="flex items-end gap-2">
+            <AdminButton
+              size="sm"
+              variant="secondary"
+              disabled={isPending}
+              onClick={() => saveVariant(variant)}
+            >
+              Сохранить
+            </AdminButton>
+            {variant.id ? (
+              <AdminButton
+                size="sm"
+                variant="danger"
+                disabled={isPending}
+                onClick={() => removeVariant(variant.id!)}
+              >
+                Удалить
+              </AdminButton>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <AdminCard title="Варианты">
-      <div className="space-y-4">
-        {variants.map((variant) => (
+    <AdminCard title={isStructured ? "Размеры, цвета и наличие" : "Варианты товара"}>
+      <div className="space-y-5">
+        <p className="text-sm text-neutral-600">
+          {isStructured
+            ? "Каждая строка задаёт конкретную комбинацию размера и цвета. Нулевой остаток или выключенный вариант недоступны покупателю."
+            : "Для товара без выбора размера и цвета можно оставить список вариантов в прежнем формате."}
+        </p>
+
+        {variants.map((variant, index) => (
           <div
             key={variant.id ?? variant.sku}
-            className="space-y-3 rounded-md border border-neutral-200 p-3"
+            className="space-y-4 border-b border-neutral-200 pb-5 last:border-b-0"
           >
-            <div className="grid gap-3 md:grid-cols-5">
-              <input
-                value={variant.name}
-                onChange={(e) =>
-                  setVariants((rows) =>
-                    rows.map((row) =>
-                      row.id === variant.id ? { ...row, name: e.target.value } : row,
-                    ),
-                  )
-                }
-                placeholder="Размер"
-                className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-              />
-              <input
-                value={variant.sku}
-                onChange={(e) =>
-                  setVariants((rows) =>
-                    rows.map((row) =>
-                      row.id === variant.id ? { ...row, sku: e.target.value } : row,
-                    ),
-                  )
-                }
-                placeholder="SKU"
-                className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-              />
-              <input
-                value={variant.price}
-                onChange={(e) =>
-                  setVariants((rows) =>
-                    rows.map((row) =>
-                      row.id === variant.id ? { ...row, price: e.target.value } : row,
-                    ),
-                  )
-                }
-                placeholder="Цена"
-                className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-              />
-              <input
-                type="number"
-                value={variant.stock}
-                onChange={(e) =>
-                  setVariants((rows) =>
-                    rows.map((row) =>
-                      row.id === variant.id
-                        ? { ...row, stock: Number(e.target.value) }
-                        : row,
-                    ),
-                  )
-                }
-                placeholder="Stock"
-                className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-              />
-              <div className="flex gap-2">
-                <AdminButton
-                  size="sm"
-                  variant="secondary"
-                  disabled={isPending}
-                  onClick={() => saveVariant(variant)}
-                >
-                  Save
-                </AdminButton>
-                {variant.id ? (
-                  <AdminButton
-                    size="sm"
-                    variant="danger"
-                    disabled={isPending}
-                    onClick={() => removeVariant(variant.id!)}
-                  >
-                    Delete
-                  </AdminButton>
-                ) : null}
-              </div>
-            </div>
-
+            {renderVariantEditor(variant, index)}
             {variant.id ? (
               <MediaPickerField
-                label="Фото варианта"
+                label={hasColorOptions ? "Фото этого цвета (необязательно)" : "Фото варианта (необязательно)"}
                 value={variant.image}
-                onChange={(image) => handleVariantImageChange(variant.id, image)}
+                onChange={(image) => saveImage(variant, image)}
                 uploadLabel="Загрузить фото"
                 libraryLabel="Выбрать из Media"
-                aspectClassName="aspect-square max-w-[160px]"
+                aspectClassName="aspect-square max-w-[140px]"
               />
             ) : null}
           </div>
         ))}
 
-        <div className="grid gap-3 rounded-md border border-dashed border-neutral-200 p-3 md:grid-cols-5">
-          <input
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            placeholder="Новый размер"
-            className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-          />
-          <input
-            value={draft.sku}
-            onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
-            placeholder="SKU"
-            className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-          />
-          <input
-            value={draft.price}
-            onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-            placeholder="Цена"
-            className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-          />
-          <input
-            type="number"
-            value={draft.stock}
-            onChange={(e) =>
-              setDraft({ ...draft, stock: Number(e.target.value) })
-            }
-            placeholder="Stock"
-            className="h-9 rounded-md border border-neutral-200 px-3 text-sm"
-          />
-          <AdminButton
-            size="sm"
-            disabled={isPending}
-            onClick={() => {
-              saveVariant(draft);
-              setDraft({
-                name: "",
-                sku: "",
-                price: "",
-                stock: 0,
-                isActive: true,
-                image: null,
-              });
-            }}
-          >
-            Добавить
-          </AdminButton>
+        <div className="rounded-md border border-dashed border-neutral-300 p-4">
+          <h3 className="mb-3 text-sm font-medium text-neutral-800">
+            {isStructured ? "Новая комбинация" : "Новый вариант"}
+          </h3>
+          {renderVariantEditor(draft)}
         </div>
-
-        {message ? <p className="text-sm text-neutral-600">{message}</p> : null}
+        {message ? <p aria-live="polite" className="text-sm text-neutral-600">{message}</p> : null}
       </div>
     </AdminCard>
   );

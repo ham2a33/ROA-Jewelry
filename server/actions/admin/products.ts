@@ -205,19 +205,97 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
 
   const product = await prisma.product.findUnique({
     where: { id: parsed.data.productId },
-    select: { slug: true },
+    select: { slug: true, hasSizeOptions: true, hasColorOptions: true },
   });
   if (!product) {
     return { success: false, message: "Товар не найден." };
   }
 
   const { id, productId, ...data } = parsed.data;
+  if (id) {
+    const existing = await prisma.productVariant.findUnique({
+      where: { id },
+      select: { productId: true },
+    });
+    if (!existing || existing.productId !== productId) {
+      return { success: false, message: "Вариант не найден у этого товара." };
+    }
+  }
+
+  const size = data.size?.trim() || null;
+  let colorName = data.colorName?.trim() || null;
+  const colorHex = data.colorHex?.trim().toUpperCase() || null;
+
+  if (product.hasSizeOptions && !size) {
+    return { success: false, message: "Для этого товара укажите размер варианта." };
+  }
+  if (product.hasColorOptions && (!colorName || !colorHex)) {
+    return {
+      success: false,
+      message: "Для этого товара укажите цвет и его HEX-код.",
+    };
+  }
+
+  if (product.hasSizeOptions || product.hasColorOptions) {
+    const existingVariants = await prisma.productVariant.findMany({
+      where: {
+        productId,
+        ...(id ? { id: { not: id } } : {}),
+      },
+      select: { id: true, size: true, colorName: true, colorHex: true },
+    });
+    const existingColor = product.hasColorOptions
+      ? existingVariants.find(
+          (variant) =>
+            variant.colorName?.toLocaleLowerCase() === colorName?.toLocaleLowerCase(),
+        )
+      : null;
+    if (existingColor?.colorName) {
+      colorName = existingColor.colorName;
+    }
+    const duplicate = existingVariants.some(
+      (variant) =>
+        (!product.hasSizeOptions || variant.size === size) &&
+        (!product.hasColorOptions ||
+          variant.colorName?.toLocaleLowerCase() === colorName?.toLocaleLowerCase()),
+    );
+    if (duplicate) {
+      return {
+        success: false,
+        message: "Такая комбинация размера и цвета уже существует.",
+      };
+    }
+    if (
+      product.hasColorOptions &&
+      existingColor &&
+      existingColor.colorHex?.toUpperCase() !== colorHex
+    ) {
+      return {
+        success: false,
+        message: "У каждого варианта одного цвета должен быть одинаковый HEX-код.",
+      };
+    }
+  }
+
+  const name =
+    product.hasSizeOptions || product.hasColorOptions
+      ? [
+          product.hasSizeOptions ? `Размер: ${size}` : null,
+          product.hasColorOptions ? `Цвет: ${colorName}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : data.name;
 
   if (id) {
     await prisma.productVariant.update({
       where: { id },
       data: {
         ...data,
+        name,
+        size,
+        colorName,
+        colorHex,
         price: data.price ?? null,
         imageId: data.imageId ?? null,
       },
@@ -227,6 +305,10 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
       data: {
         productId,
         ...data,
+        name,
+        size,
+        colorName,
+        colorHex,
         price: data.price ?? null,
         imageId: data.imageId ?? null,
       },

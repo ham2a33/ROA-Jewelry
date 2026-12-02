@@ -27,6 +27,8 @@ export const productCardSelect = {
   price: true,
   compareAtPrice: true,
   stock: true,
+  hasSizeOptions: true,
+  hasColorOptions: true,
   isNew: true,
   isBestseller: true,
   category: {
@@ -51,6 +53,10 @@ export const productCardSelect = {
       },
     },
   },
+  variants: {
+    where: { isActive: true, stock: { gt: 0 } },
+    select: { stock: true },
+  },
 };
 
 export type ProductCardRecord = {
@@ -60,10 +66,13 @@ export type ProductCardRecord = {
   price: { toString(): string };
   compareAtPrice: { toString(): string } | null;
   stock: number;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   isNew: boolean;
   isBestseller: boolean;
   category: { name: string };
   images: ProductImageRecord[];
+  variants: Array<{ stock: number }>;
 };
 
 function sortProductImages(images: ProductImageRecord[]): ProductImageRecord[] {
@@ -104,7 +113,10 @@ export function mapProductCard(product: ProductCardRecord): ProductCardData {
     slug: product.slug,
     price: product.price.toString(),
     compareAtPrice: product.compareAtPrice?.toString() ?? null,
-    stock: product.stock,
+    stock:
+      product.hasSizeOptions || product.hasColorOptions
+        ? product.variants.reduce((total, variant) => total + variant.stock, 0)
+        : product.stock,
     isNew: product.isNew,
     isBestseller: product.isBestseller,
     image: pickPrimaryImage(product.images),

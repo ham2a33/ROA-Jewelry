@@ -209,7 +209,7 @@ export async function getAdminOrderById(
       sku: item.sku,
       price: Number(item.price),
       quantity: item.quantity,
-      variantName: item.variant?.name ?? null,
+      variantName: item.variantName ?? item.variant?.name ?? null,
       productSlug: item.product?.slug ?? null,
       productActive: item.product?.isActive ?? null,
       imageUrl: item.product?.images[0]?.media.url ?? null,

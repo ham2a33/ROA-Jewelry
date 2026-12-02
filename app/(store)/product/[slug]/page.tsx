@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { ProductBreadcrumbs } from "@/components/store/product/ProductBreadcrumbs";
 import { ProductDetailsList } from "@/components/store/product/ProductDetailsList";
-import { ProductGallery } from "@/components/store/product/ProductGallery";
-import { ProductPurchasePanel } from "@/components/store/product/ProductPurchasePanel";
+import { ProductGalleryPurchase } from "@/components/store/product/ProductGalleryPurchase";
 import { RelatedProductsSection } from "@/components/store/product/RelatedProductsSection";
 import { siteConfig } from "@/lib/config/site-config";
 import { createPageMetadata } from "@/lib/seo/metadata";
@@ -64,7 +63,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
     sku: product.sku,
     price: product.price,
     imageUrls: product.images.map((image) => image.media.url),
-    inStock: product.stock > 0,
+    inStock:
+      product.hasSizeOptions || product.hasColorOptions
+        ? product.variants.some(
+            (variant) =>
+              variant.isActive &&
+              variant.stock > 0 &&
+              (!product.hasSizeOptions || Boolean(variant.size)) &&
+              (!product.hasColorOptions || Boolean(variant.colorName && variant.colorHex)),
+          )
+        : product.stock > 0,
   });
 
   return (
@@ -77,29 +85,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <Container as="div" className="py-8 sm:py-10 lg:py-14">
         <ProductBreadcrumbs product={product} />
 
-        <div className="mt-6 grid gap-10 lg:mt-8 lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start lg:gap-14 xl:gap-16">
-          <ProductGallery images={product.images} productName={product.name} />
-
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <p className="font-sans text-[0.6875rem] font-medium uppercase tracking-[0.32em] text-muted-foreground">
-              {siteConfig.name}
-            </p>
-
-            <h1 className="mt-4 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] tracking-[0.02em] text-foreground">
-              {product.name}
-            </h1>
-
-            {product.material ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {product.material}
-              </p>
-            ) : null}
-
-            <div className="mt-8">
-              <ProductPurchasePanel badge={badge} product={product} />
-            </div>
-          </div>
-        </div>
+        <ProductGalleryPurchase
+          badge={badge}
+          product={product}
+          storeName={siteConfig.name}
+        />
 
         {product.description ? (
           <section

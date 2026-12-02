@@ -33,6 +33,8 @@ type ProductFormValues = {
   isBestseller: boolean;
   isFeatured: boolean;
   isActive: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   seoTitle: string;
   seoDescription: string;
 };
@@ -60,6 +62,8 @@ const emptyValues: ProductFormValues = {
   isBestseller: false,
   isFeatured: false,
   isActive: true,
+  hasSizeOptions: false,
+  hasColorOptions: false,
   seoTitle: "",
   seoDescription: "",
 };
@@ -301,6 +305,22 @@ export function ProductForm({
 
       <AdminCard title="Flags / SEO">
         <div className="grid gap-4 md:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              checked={values.hasSizeOptions}
+              onChange={(e) => updateField("hasSizeOptions", e.target.checked)}
+              type="checkbox"
+            />
+            Выбор размера
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              checked={values.hasColorOptions}
+              onChange={(e) => updateField("hasColorOptions", e.target.checked)}
+              type="checkbox"
+            />
+            Выбор цвета
+          </label>
           {(
             [
               ["isActive", "Active"],

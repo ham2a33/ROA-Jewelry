@@ -7,11 +7,13 @@ import {
   ProductGallerySlot,
 } from "@/components/store/product/ProductGalleryMedia";
 import { cn } from "@/lib/utils/cn";
+import type { MediaRef } from "@/lib/media/types";
 import type { ProductPageImage } from "@/types/product-page";
 
 type ProductGalleryProps = {
   images: ProductPageImage[];
   productName: string;
+  variantImage?: MediaRef | null;
 };
 
 const mainSlotClassName =
@@ -24,12 +26,24 @@ function resolveImageAlt(image: ProductPageImage, fallback: string): string {
   return alt && alt.length > 0 ? alt : fallback;
 }
 
-export function ProductGallery({ images, productName }: ProductGalleryProps) {
+export function ProductGallery({
+  images,
+  productName,
+  variantImage = null,
+}: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const dialogTitleId = useId();
 
-  const activeImage = images[activeIndex] ?? null;
+  const activeImage = variantImage
+    ? {
+        id: "selected-variant-image",
+        alt: variantImage.alt,
+        isPrimary: true,
+        sortOrder: -1,
+        media: variantImage,
+      }
+    : (images[activeIndex] ?? null);
   const hasMultiple = images.length > 1;
 
   const showPrevious = useCallback(() => {

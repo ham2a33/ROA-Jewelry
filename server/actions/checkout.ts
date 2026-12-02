@@ -108,9 +108,8 @@ export async function submitCheckoutOrder(
             create: preview.lines.map((line) => ({
               productId: line.productId,
               variantId: line.variantId,
-              productName: line.variantName
-                ? `${line.productName} — ${line.variantName}`
-                : line.productName,
+              productName: line.productName,
+              variantName: line.variantName,
               sku: line.sku,
               price: line.unitPrice,
               quantity: line.quantity,

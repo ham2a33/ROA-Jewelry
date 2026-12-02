@@ -72,6 +72,8 @@ export const productInputSchema = z.object({
   isBestseller: z.boolean().default(false),
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
+  hasSizeOptions: z.boolean().default(false),
+  hasColorOptions: z.boolean().default(false),
   seoTitle: z.string().optional(),
   seoDescription: z.string().optional(),
 });
@@ -88,6 +90,14 @@ export const productVariantInputSchema = z.object({
   sku: z.string().min(1),
   price: moneySchema.optional().nullable(),
   stock: z.number().int().min(0).default(0),
+  size: z.string().trim().max(40).optional().nullable(),
+  colorName: z.string().trim().max(60).optional().nullable(),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#[\da-fA-F]{6}$/, "Укажите HEX-код вида #D4AF37")
+    .optional()
+    .nullable(),
   imageId: idSchema.optional().nullable(),
   attributes: z.record(z.string(), z.string()).optional(),
   isActive: z.boolean().default(true),

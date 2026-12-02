@@ -31,6 +31,8 @@ export const productPageSelect = {
   isNew: true,
   isBestseller: true,
   isFeatured: true,
+  hasSizeOptions: true,
+  hasColorOptions: true,
   isActive: true,
   category: {
     select: {
@@ -51,9 +53,6 @@ export const productPageSelect = {
     },
   },
   variants: {
-    where: {
-      isActive: true,
-    },
     orderBy: {
       sortOrder: "asc",
     },
@@ -63,6 +62,9 @@ export const productPageSelect = {
       sku: true,
       price: true,
       stock: true,
+      size: true,
+      colorName: true,
+      colorHex: true,
       sortOrder: true,
       isActive: true,
       image: {

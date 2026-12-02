@@ -58,6 +58,8 @@ export default async function AdminProductEditPage({ params }: PageProps) {
           isBestseller: product.isBestseller,
           isFeatured: product.isFeatured,
           isActive: product.isActive,
+          hasSizeOptions: product.hasSizeOptions,
+          hasColorOptions: product.hasColorOptions,
           seoTitle: product.seoTitle ?? "",
           seoDescription: product.seoDescription ?? "",
         }}
@@ -78,12 +80,17 @@ export default async function AdminProductEditPage({ params }: PageProps) {
       <div className="mt-6">
         <ProductVariantsSection
           productId={product.id}
+          hasSizeOptions={product.hasSizeOptions}
+          hasColorOptions={product.hasColorOptions}
           variants={product.variants.map((variant) => ({
             id: variant.id,
             name: variant.name,
             sku: variant.sku,
             price: variant.price ? String(variant.price) : "",
             stock: variant.stock,
+            size: variant.size ?? "",
+            colorName: variant.colorName ?? "",
+            colorHex: variant.colorHex ?? "",
             isActive: variant.isActive,
             image: variant.image
               ? {

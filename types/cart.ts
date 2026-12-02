@@ -11,6 +11,9 @@ export const CART_STORAGE_KEY = "roa-cart";
 export type CartProductVariant = {
   id: string;
   name: string;
+  size: string | null;
+  colorName: string | null;
+  colorHex: string | null;
   price: string | null;
   stock: number;
   isActive: boolean;
@@ -25,6 +28,8 @@ export type CartProductData = {
   stock: number;
   material: string | null;
   isActive: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   image: MediaRef | null;
   categoryName: string;
   variants: CartProductVariant[];
@@ -84,6 +89,35 @@ export function resolveCartLine(
     };
   }
 
+  if ((product.hasSizeOptions || product.hasColorOptions) && !variant) {
+    return {
+      key: getCartLineKey(item),
+      cartItem: item,
+      product,
+      variantName: null,
+      currentPrice: product.price,
+      compareAtPrice: product.compareAtPrice,
+      availableStock: 0,
+      status: "unavailable",
+    };
+  }
+
+  if (
+    (product.hasSizeOptions && !variant?.size) ||
+    (product.hasColorOptions && (!variant?.colorName || !variant.colorHex))
+  ) {
+    return {
+      key: getCartLineKey(item),
+      cartItem: item,
+      product,
+      variantName: variant?.name ?? null,
+      currentPrice: variant?.price ?? product.price,
+      compareAtPrice: product.compareAtPrice,
+      availableStock: 0,
+      status: "unavailable",
+    };
+  }
+
   const availableStock = variant?.stock ?? product.stock;
   const currentPrice = variant?.price ?? product.price;
 
@@ -91,7 +125,14 @@ export function resolveCartLine(
     key: getCartLineKey(item),
     cartItem: item,
     product,
-    variantName: variant?.name ?? null,
+    variantName: variant
+      ? [
+          variant.size ? `Размер: ${variant.size}` : null,
+          variant.colorName ? `Цвет: ${variant.colorName}` : null,
+        ]
+            .filter(Boolean)
+            .join(" · ") || variant.name
+      : null,
     currentPrice,
     compareAtPrice: product.compareAtPrice,
     availableStock,

@@ -51,11 +51,16 @@ export function mapCartProduct(product: {
   stock: number;
   material: string | null;
   isActive: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   category: { name: string };
   images: ProductImageRecord[];
   variants: Array<{
     id: string;
     name: string;
+    size: string | null;
+    colorName: string | null;
+    colorHex: string | null;
     price: { toString(): string } | null;
     stock: number;
     isActive: boolean;
@@ -70,11 +75,16 @@ export function mapCartProduct(product: {
     stock: product.stock,
     material: product.material?.trim() || null,
     isActive: product.isActive,
+    hasSizeOptions: product.hasSizeOptions,
+    hasColorOptions: product.hasColorOptions,
     image: pickPrimaryImage(product.images),
     categoryName: product.category.name,
     variants: product.variants.map((variant) => ({
       id: variant.id,
       name: variant.name,
+      size: variant.size,
+      colorName: variant.colorName,
+      colorHex: variant.colorHex,
       price: variant.price?.toString() ?? null,
       stock: variant.stock,
       isActive: variant.isActive,

@@ -31,6 +31,9 @@ type ProductVariantRecord = {
   sku: string;
   price: { toString(): string } | null;
   stock: number;
+  size: string | null;
+  colorName: string | null;
+  colorHex: string | null;
   sortOrder: number;
   isActive: boolean;
   image: MediaRecord | null;
@@ -70,6 +73,9 @@ function mapVariant(variant: ProductVariantRecord): ProductPageVariant {
     sku: variant.sku,
     price: variant.price?.toString() ?? null,
     stock: variant.stock,
+    size: variant.size,
+    colorName: variant.colorName,
+    colorHex: variant.colorHex,
     image: toMediaRef(variant.image),
     isActive: variant.isActive,
     sortOrder: variant.sortOrder,
@@ -93,6 +99,8 @@ export function mapProductPage(product: {
   isNew: boolean;
   isBestseller: boolean;
   isFeatured: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   category: {
     id: string;
     name: string;
@@ -118,6 +126,8 @@ export function mapProductPage(product: {
     isNew: product.isNew,
     isBestseller: product.isBestseller,
     isFeatured: product.isFeatured,
+    hasSizeOptions: product.hasSizeOptions,
+    hasColorOptions: product.hasColorOptions,
     category: {
       id: product.category.id,
       name: product.category.name,
@@ -125,7 +135,6 @@ export function mapProductPage(product: {
     },
     images: sortImages(product.images),
     variants: product.variants
-      .filter((variant) => variant.isActive)
       .sort((left, right) => left.sortOrder - right.sortOrder)
       .map(mapVariant),
   };

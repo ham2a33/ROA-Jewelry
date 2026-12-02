@@ -125,7 +125,9 @@ export default async function AdminOrderDetailPage({ params }: PageProps) {
                 <p className="font-medium">{item.productName}</p>
                 {item.variantName ? (
                   <p className="text-sm text-neutral-500">
-                    Размер: {item.variantName}
+                    {item.variantName.includes(":")
+                      ? item.variantName
+                      : `Вариант: ${item.variantName}`}
                   </p>
                 ) : null}
                 <p className="text-sm text-neutral-600">

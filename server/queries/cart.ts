@@ -14,6 +14,8 @@ export const cartProductSelect = {
   stock: true,
   material: true,
   isActive: true,
+  hasSizeOptions: true,
+  hasColorOptions: true,
   category: {
     select: {
       name: true,
@@ -48,6 +50,9 @@ export const cartProductSelect = {
       name: true,
       price: true,
       stock: true,
+      size: true,
+      colorName: true,
+      colorHex: true,
       isActive: true,
     },
   },

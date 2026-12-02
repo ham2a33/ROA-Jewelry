@@ -32,6 +32,8 @@ const checkoutProductSelect = {
   stock: true,
   material: true,
   isActive: true,
+  hasSizeOptions: true,
+  hasColorOptions: true,
   category: {
     select: {
       name: true,
@@ -68,6 +70,19 @@ const checkoutProductSelect = {
       price: true,
       stock: true,
       isActive: true,
+      size: true,
+      colorName: true,
+      colorHex: true,
+      image: {
+        select: {
+          id: true,
+          url: true,
+          alt: true,
+          width: true,
+          height: true,
+          mimeType: true,
+        },
+      },
     },
   },
 } as const;
@@ -102,6 +117,8 @@ type CheckoutProductRecord = {
   price: { toString(): string };
   stock: number;
   isActive: boolean;
+  hasSizeOptions: boolean;
+  hasColorOptions: boolean;
   images: ProductImageRecord[];
   variants: Array<{
     id: string;
@@ -110,6 +127,10 @@ type CheckoutProductRecord = {
     price: { toString(): string } | null;
     stock: number;
     isActive: boolean;
+    size: string | null;
+    colorName: string | null;
+    colorHex: string | null;
+    image: MediaRecord | null;
   }>;
 };
 
@@ -130,6 +151,16 @@ function resolveCheckoutLine(
     return null;
   }
 
+  if ((product.hasSizeOptions || product.hasColorOptions) && !variant) {
+    return null;
+  }
+  if (
+    (product.hasSizeOptions && !variant?.size) ||
+    (product.hasColorOptions && (!variant?.colorName || !variant.colorHex))
+  ) {
+    return null;
+  }
+
   const availableStock = variant?.stock ?? product.stock;
   if (availableStock <= 0 || item.quantity > availableStock) {
     return null;
@@ -137,17 +168,26 @@ function resolveCheckoutLine(
 
   const unitPrice = variant?.price?.toString() ?? product.price.toString();
   const priceNumber = Number(unitPrice);
+  const variantName = variant
+    ? [
+        variant.size ? `Размер: ${variant.size}` : null,
+        variant.colorName ? `Цвет: ${variant.colorName}` : null,
+      ]
+          .filter(Boolean)
+          .join(" · ") || variant.name
+    : null;
+  const variantImage = variant?.image ? toMediaRef(variant.image) : null;
 
   return {
     productId: product.id,
     variantId: variant?.id ?? null,
     productName: product.name,
-    variantName: variant?.name ?? null,
+    variantName,
     sku: variant?.sku ?? product.sku,
     quantity: item.quantity,
     unitPrice,
     lineTotal: Number.isFinite(priceNumber) ? priceNumber * item.quantity : 0,
-    image: pickPrimaryImage(product.images),
+    image: variantImage ?? pickPrimaryImage(product.images),
   };
 }
 
