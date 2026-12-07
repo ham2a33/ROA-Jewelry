@@ -98,23 +98,25 @@ function buildWhereClause(
   }
 
   if (params.stock === "in") {
-    where.AND = {
-      OR: [
-        {
-          AND: [
-            { hasSizeOptions: false },
-            { hasColorOptions: false },
-            { stock: { gt: 0 } },
-          ],
-        },
-        {
-          AND: [
-            { OR: [{ hasSizeOptions: true }, { hasColorOptions: true }] },
-            { variants: { some: { isActive: true, stock: { gt: 0 } } } },
-          ],
-        },
-      ],
-    };
+    where.AND = [
+      { variants: { some: { isActive: true, stock: { gt: 0 }, size: { not: null } } } },
+      {
+        OR: [
+          { hasColorOptions: false },
+          {
+            variants: {
+              some: {
+                isActive: true,
+                stock: { gt: 0 },
+                size: { not: null },
+                colorName: { not: null },
+                colorHex: { not: null },
+              },
+            },
+          },
+        ],
+      },
+    ];
   }
 
   return where;

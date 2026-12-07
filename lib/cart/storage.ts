@@ -15,7 +15,9 @@ function isCartItem(value: unknown): value is CartItem {
     item.quantity > 0 &&
     (item.variantId === undefined ||
       item.variantId === null ||
-      typeof item.variantId === "string")
+      typeof item.variantId === "string") &&
+    (item.size === undefined || item.size === null || typeof item.size === "string") &&
+    (item.sizeOption === undefined || item.sizeOption === null || typeof item.sizeOption === "string")
   );
 }
 
@@ -39,6 +41,8 @@ export function readCartItems(): CartItem[] {
       productId: item.productId,
       quantity: Math.floor(item.quantity),
       variantId: item.variantId ?? null,
+      size: typeof item.size === "string" ? item.size : null,
+      sizeOption: typeof item.sizeOption === "string" ? item.sizeOption : typeof item.size === "string" ? item.size : null,
     }));
   } catch {
     return [];

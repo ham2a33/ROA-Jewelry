@@ -80,6 +80,12 @@ export function CartItem({ line, onQuantityChange, onRemove }: CartItemProps) {
               </p>
             ) : null}
 
+            {line.cartItem.size && !line.variantName?.includes("Размер:") ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Размер: {line.cartItem.size}{line.cartItem.sizeOption === "Индивидуальный размер" && product?.sizeUnit ? ` ${product.sizeUnit}` : ""}
+              </p>
+            ) : null}
+
             {product?.material ? (
               <p className="mt-1 text-sm text-muted-foreground">
                 {product.material}
@@ -89,6 +95,12 @@ export function CartItem({ line, onQuantityChange, onRemove }: CartItemProps) {
             {line.status === "unavailable" ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 Товар больше недоступен
+              </p>
+            ) : null}
+
+            {line.status === "size_required" ? (
+              <p className="mt-2 text-sm text-rose-700">
+                Пожалуйста, выберите размер товара на странице товара.
               </p>
             ) : null}
 

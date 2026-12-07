@@ -33,6 +33,14 @@ export const productPageSelect = {
   isFeatured: true,
   hasSizeOptions: true,
   hasColorOptions: true,
+  attributes: true,
+  sizeSystem: true,
+  sizeSystemLabel: true,
+  sizeUnit: true,
+  sizeInstructions: true,
+  sizeGuide: true,
+  allowCustomSize: true,
+  isStandardSize: true,
   isActive: true,
   category: {
     select: {
@@ -80,6 +88,21 @@ export const productPageSelect = {
           media: { select: mediaSelect },
         },
       },
+      attributes: true,
+    },
+  },
+  characteristics: {
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      key: true,
+      name: true,
+      type: true,
+      unit: true,
+      options: true,
+      isVariant: true,
+      isRequired: true,
+      sortOrder: true,
     },
   },
 } as const;

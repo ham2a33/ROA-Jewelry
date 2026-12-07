@@ -35,6 +35,8 @@ export const checkoutCartItemSchema = z.object({
   productId: z.string().min(1),
   quantity: z.number().int().min(1),
   variantId: z.string().nullable().optional(),
+  size: z.string().trim().nullable().optional(),
+  sizeOption: z.string().trim().nullable().optional(),
 });
 
 export const checkoutSubmissionSchema = z.object({

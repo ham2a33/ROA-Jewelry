@@ -59,6 +59,7 @@ export function CheckoutPage({
   const router = useRouter();
   const { items } = useCart();
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
+  const [loadedCartKey, setLoadedCartKey] = useState("");
   const [values, setValues] = useState<CheckoutFormInput>(initialValues);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<keyof CheckoutFormInput, string>>
@@ -70,19 +71,10 @@ export function CheckoutPage({
   const cartKey = useMemo(
     () =>
       items
-        .map((item) => `${item.productId}:${item.variantId ?? ""}:${item.quantity}`)
+        .map((item) => `${item.productId}:${item.variantId ?? ""}:${item.size ?? ""}:${item.quantity}`)
         .join("|"),
     [items],
   );
-  const loadedCartKey = useMemo(() => {
-    if (!preview) {
-      return "";
-    }
-
-    return preview.lines
-      .map((line) => `${line.productId}:${line.variantId ?? ""}:${line.quantity}`)
-      .join("|");
-  }, [preview]);
   const needsFetch = items.length > 0 && cartKey !== loadedCartKey;
 
   useEffect(() => {
@@ -97,6 +89,7 @@ export function CheckoutPage({
         .then((nextPreview) => {
           if (!cancelled) {
             setPreview(nextPreview);
+            setLoadedCartKey(cartKey);
           }
         })
         .catch((error) => {
@@ -210,7 +203,9 @@ export function CheckoutPage({
       {showCartIssue ? (
         <div className="mb-8 border-b border-border/50 pb-6">
           <p className="text-sm text-foreground">
-            Некоторые товары требуют обновления.
+            {preview?.hasMissingSize
+              ? "Пожалуйста, выберите размер товара."
+              : "Некоторые товары требуют обновления."}
           </p>
           <StoreButton
             className="mt-4"

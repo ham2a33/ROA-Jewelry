@@ -26,8 +26,27 @@ export type ProductPageVariant = {
   colorHex: string | null;
   image: MediaRef | null;
   images: ProductPageImage[];
+  attributes: Record<string, string>;
   isActive: boolean;
   sortOrder: number;
+};
+
+export type ProductCharacteristic = {
+  id: string;
+  key: string;
+  name: string;
+  type: "TEXT" | "NUMBER" | "SELECT" | "SWATCH" | "BOOLEAN";
+  unit: string | null;
+  options: string[];
+  isVariant: boolean;
+  isRequired: boolean;
+  sortOrder: number;
+};
+
+export type ProductSizeGuideRow = {
+  size: string;
+  equivalent: string;
+  measurement: string;
 };
 
 export type ProductPageData = {
@@ -49,6 +68,15 @@ export type ProductPageData = {
   isFeatured: boolean;
   hasSizeOptions: boolean;
   hasColorOptions: boolean;
+  attributes: Record<string, string>;
+  characteristics: ProductCharacteristic[];
+  sizeSystem: string | null;
+  sizeSystemLabel: string | null;
+  sizeUnit: string | null;
+  sizeInstructions: string | null;
+  sizeGuide: ProductSizeGuideRow[];
+  allowCustomSize: boolean;
+  isStandardSize: boolean;
   category: ProductPageCategory;
   images: ProductPageImage[];
   variants: ProductPageVariant[];

@@ -64,15 +64,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
     price: product.price,
     imageUrls: product.images.map((image) => image.media.url),
     inStock:
-      product.hasSizeOptions || product.hasColorOptions
-        ? product.variants.some(
+          product.variants.some(
             (variant) =>
               variant.isActive &&
               variant.stock > 0 &&
-              (!product.hasSizeOptions || Boolean(variant.size)) &&
+              Boolean(variant.size) &&
               (!product.hasColorOptions || Boolean(variant.colorName && variant.colorHex)),
-          )
-        : product.stock > 0,
+          ),
   });
 
   return (

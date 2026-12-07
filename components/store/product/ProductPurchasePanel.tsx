@@ -10,7 +10,7 @@ import { StoreButton } from "@/components/ui/StoreButton";
 import { buildCategoryUrl } from "@/lib/catalog/url";
 import { formatPrice } from "@/lib/utils/format-price";
 import { cn } from "@/lib/utils/cn";
-import type { ProductPageData, ProductPageImage, ProductPageVariant } from "@/types/product-page";
+import type { ProductPageData, ProductPageImage } from "@/types/product-page";
 
 type ProductPurchasePanelProps = {
   product: ProductPageData;
@@ -24,30 +24,8 @@ const badgeLabels = {
   HIT: "Хит",
 } as const;
 
-function getInitialVariant(variants: ProductPageVariant[]) {
-  return (
-    variants.find((variant) => variant.isActive && variant.stock > 0) ??
-    variants.find((variant) => variant.isActive) ??
-    null
-  );
-}
-
 function uniqueValues(values: Array<string | null>) {
-  return [...new Set(values.filter((value): value is string => Boolean(value)))];
-}
-
-function hasStockForSize(
-  product: ProductPageData,
-  size: string,
-  selectedColor: string | null,
-) {
-  return product.variants.some(
-    (variant) =>
-      variant.size === size &&
-      variant.isActive &&
-      (!product.hasColorOptions || variant.colorName === selectedColor || !selectedColor) &&
-      variant.stock > 0,
-  );
+  return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
 }
 
 function hasStockForColor(
@@ -59,7 +37,7 @@ function hasStockForColor(
     (variant) =>
       variant.colorName === colorName &&
       variant.isActive &&
-      (!product.hasSizeOptions || variant.size === selectedSize || !selectedSize) &&
+      (!selectedSize || variant.size === selectedSize) &&
       variant.stock > 0,
   );
 }
@@ -71,53 +49,44 @@ export function ProductPurchasePanel({
 }: ProductPurchasePanelProps) {
   const { addToCart } = useCart();
   const hasStructuredOptions = product.hasSizeOptions || product.hasColorOptions;
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
-    () =>
-      hasStructuredOptions
-        ? null
-        : (getInitialVariant(product.variants)?.id ?? null),
-  );
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+  const [customSize, setCustomSize] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
   const selectedVariant = useMemo(() => {
-    if (!hasStructuredOptions) {
-      return product.variants.find((variant) => variant.id === selectedVariantId) ?? null;
-    }
-
-    if (product.hasSizeOptions && !selectedSize) {
-      return null;
-    }
-    if (product.hasColorOptions && !selectedColor) {
-      return null;
-    }
+    if (!selectedSize || (product.hasColorOptions && !selectedColor)) return null;
+    if (product.characteristics.some((item) => item.isVariant && item.isRequired && !selectedAttributes[item.key])) return null;
 
     return (
       product.variants.find(
         (variant) =>
-          (!product.hasSizeOptions || variant.size === selectedSize) &&
+          variant.size?.trim() === selectedSize &&
           (!product.hasColorOptions || variant.colorName === selectedColor) &&
-          variant.isActive,
+          product.characteristics.filter((item) => item.isVariant).every((item) => !selectedAttributes[item.key] || variant.attributes[item.key] === selectedAttributes[item.key]) &&
+          variant.isActive && variant.stock > 0,
       ) ?? null
     );
   }, [
-    hasStructuredOptions,
     product.hasColorOptions,
-    product.hasSizeOptions,
+    product.characteristics,
     product.variants,
     selectedColor,
+    selectedAttributes,
     selectedSize,
-    selectedVariantId,
   ]);
 
   const sizeOptions = useMemo(
     () =>
-      uniqueValues(product.variants.map((variant) => variant.size)).sort((a, b) =>
+      uniqueValues(product.variants
+        .filter((variant) => variant.isActive && variant.stock > 0 &&
+          (!product.hasColorOptions || !selectedColor || variant.colorName === selectedColor))
+        .map((variant) => variant.size)).sort((a, b) =>
         a.localeCompare(b, "ru", { numeric: true }),
       ),
-    [product.variants],
+    [product.hasColorOptions, product.variants, selectedColor],
   );
   const colorOptions = useMemo(() => {
     const colors = new Map<string, { name: string; hex: string }>();
@@ -132,8 +101,7 @@ export function ProductPurchasePanel({
     return [...colors.values()];
   }, [product.variants]);
 
-  const requiresVariant = hasStructuredOptions || product.variants.length > 0;
-  const availableStock = selectedVariant?.stock ?? (requiresVariant ? 0 : product.stock);
+  const availableStock = selectedVariant?.stock ?? 0;
   const displayPrice = selectedVariant?.price ?? product.price;
   const selectedImages = useMemo(() => {
     if (selectedVariant?.images.length) return selectedVariant.images;
@@ -163,6 +131,9 @@ export function ProductPurchasePanel({
   const hasComparePrice =
     compareAtPrice !== null && Number(compareAtPrice) > Number(displayPrice);
   const isOutOfStock = availableStock <= 0;
+  const finalSize = selectedSize === "Индивидуальный размер" ? customSize.trim() : selectedSize;
+  const customSizeValid = selectedSize !== "Индивидуальный размер" || (product.allowCustomSize && Number.isFinite(Number(customSize.replace(",", "."))) && Number(customSize.replace(",", ".")) > 0 && Number(customSize.replace(",", ".")) <= 500);
+  const requiredAttributesSelected = product.characteristics.filter((item) => item.isVariant && item.isRequired).every((item) => Boolean(selectedAttributes[item.key]));
   const safeQuantity = isOutOfStock
     ? 1
     : Math.min(Math.max(quantity, 1), availableStock);
@@ -208,8 +179,10 @@ export function ProductPurchasePanel({
         </div>
 
         <p className={cn("text-sm", isOutOfStock ? "text-muted-foreground" : "text-foreground/80")}>
-          {hasStructuredOptions && !selectedVariant
-            ? "Выберите характеристики"
+          {!selectedSize
+          ? "Пожалуйста, выберите размер товара."
+            : product.hasColorOptions && !selectedColor
+              ? "Выберите цвет"
             : isOutOfStock
               ? "Нет в наличии"
               : "В наличии"}
@@ -222,27 +195,22 @@ export function ProductPurchasePanel({
         ) : null}
       </div>
 
-      {product.hasSizeOptions ? (
-        <fieldset className="space-y-3">
-          <legend className="font-sans text-xs font-medium tracking-[0.08em] text-muted-foreground">
-            Размер{selectedSize ? ` · ${selectedSize}` : ""}
-          </legend>
+      <fieldset className="space-y-3">
+        <legend className="font-sans text-xs font-medium tracking-[0.08em] text-muted-foreground">
+          Выберите размер{selectedSize ? ` · ${selectedSize}` : ""}
+        </legend>
+        {sizeOptions.length ? (
           <div className="flex flex-wrap gap-2">
             {sizeOptions.map((size) => {
               const isSelected = size === selectedSize;
-              const isUnavailable = !hasStockForSize(product, size, selectedColor);
               return (
                 <button
                   key={size}
                   type="button"
                   aria-pressed={isSelected}
-                  disabled={isUnavailable}
-                  onClick={() => {
-                    setSelectedSize(size);
-                    setQuantity(1);
-                  }}
+                  onClick={() => { setSelectedSize(size); setQuantity(1); }}
                   className={cn(
-                    "relative min-h-10 min-w-11 border px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-35",
+                    "relative min-h-10 min-w-11 border px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     isSelected
                       ? "border-foreground bg-foreground text-background"
                       : "border-border/80 bg-transparent text-foreground hover:border-foreground/50",
@@ -253,8 +221,17 @@ export function ProductPurchasePanel({
               );
             })}
           </div>
-        </fieldset>
-      ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Размеры товара пока не настроены. Пожалуйста, выберите размер товара.
+          </p>
+        )}
+        {!selectedSize ? (
+          <p aria-live="polite" className="text-sm text-rose-700">Пожалуйста, выберите размер товара.</p>
+        ) : null}
+        {selectedSize === "Индивидуальный размер" && product.allowCustomSize ? <label className="block max-w-xs text-sm">Ваш размер<input inputMode="decimal" value={customSize} onChange={(event) => setCustomSize(event.target.value)} className="mt-1 h-10 w-full rounded border px-3" placeholder={product.sizeUnit ? `Например, 17 ${product.sizeUnit}` : "Укажите размер"} />{product.sizeUnit ? <span className="mt-1 block text-xs text-muted-foreground">{product.sizeUnit}</span> : null}</label> : null}
+        {product.sizeSystemLabel || product.sizeInstructions || product.sizeGuide.length ? <details className="max-w-lg text-sm"><summary className="cursor-pointer underline">Таблица размеров и инструкция{product.sizeSystemLabel ? ` · ${product.sizeSystemLabel}` : ""}</summary>{product.sizeInstructions ? <p className="mt-2 text-muted-foreground">{product.sizeInstructions}</p> : null}{product.sizeGuide.length ? <div className="mt-2 overflow-x-auto"><table className="w-full text-left"><thead><tr><th>Размер</th><th>Соответствие</th><th>Замер</th></tr></thead><tbody>{product.sizeGuide.map((row, index) => <tr key={`${row.size}-${index}`}><td>{row.size}</td><td>{row.equivalent}</td><td>{row.measurement}</td></tr>)}</tbody></table></div> : null}</details> : null}
+      </fieldset>
 
       {product.hasColorOptions ? (
         <fieldset className="space-y-3">
@@ -274,6 +251,7 @@ export function ProductPurchasePanel({
                   disabled={isUnavailable}
                   onClick={() => {
                     setSelectedColor(color.name);
+                    setSelectedSize(null);
                     setQuantity(1);
                   }}
                   className={cn(
@@ -294,39 +272,10 @@ export function ProductPurchasePanel({
         </fieldset>
       ) : null}
 
-      {!hasStructuredOptions && product.variants.length > 0 ? (
-        <fieldset className="space-y-3">
-          <legend className="font-sans text-xs font-medium tracking-[0.08em] text-muted-foreground">
-            Вариант
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {product.variants.map((variant) => {
-              const isSelected = variant.id === selectedVariantId;
-              const isVariantOutOfStock = !variant.isActive || variant.stock <= 0;
-              return (
-                <button
-                  aria-pressed={isSelected}
-                  className={cn(
-                    "inline-flex min-h-10 items-center border px-4 py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 disabled:cursor-not-allowed disabled:opacity-40",
-                    isSelected
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border/70 bg-transparent text-foreground hover:border-foreground/50",
-                  )}
-                  disabled={isVariantOutOfStock}
-                  key={variant.id}
-                  onClick={() => {
-                    setSelectedVariantId(variant.id);
-                    setQuantity(1);
-                  }}
-                  type="button"
-                >
-                  {variant.name}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ) : null}
+      {product.characteristics.filter((item) => item.isVariant).map((characteristic) => {
+        const values = characteristic.options.length ? characteristic.options : uniqueValues(product.variants.map((variant) => variant.attributes[characteristic.key] ?? null));
+        return <fieldset key={characteristic.id} className="space-y-2"><legend className="text-xs font-medium tracking-wide text-muted-foreground">{characteristic.name}{characteristic.isRequired ? " *" : ""}</legend><div className="flex flex-wrap gap-2">{values.map((value) => <button key={value} type="button" aria-pressed={selectedAttributes[characteristic.key] === value} onClick={() => setSelectedAttributes((current) => ({ ...current, [characteristic.key]: value }))} className={cn("border px-3 py-2 text-sm", selectedAttributes[characteristic.key] === value ? "border-foreground bg-foreground text-background" : "border-border")}>{value}{characteristic.unit ? ` ${characteristic.unit}` : ""}</button>)}</div>{characteristic.isRequired && !selectedAttributes[characteristic.key] ? <p className="text-sm text-rose-700">Выберите: {characteristic.name}</p> : null}</fieldset>;
+      })}
 
       {hasStructuredOptions && product.variants.length === 0 ? (
         <p className="text-sm text-muted-foreground">Варианты товара пока не настроены.</p>
@@ -341,13 +290,15 @@ export function ProductPurchasePanel({
         />
 
         <StoreButton
-          disabled={isOutOfStock || (requiresVariant && !selectedVariant)}
+          disabled={isOutOfStock || !selectedSize || !finalSize || !customSizeValid || !requiredAttributesSelected || !selectedVariant}
           fullWidth
           onClick={() => {
             addToCart({
               productId: product.id,
               quantity: safeQuantity,
               variantId: selectedVariant?.id ?? null,
+              size: finalSize!,
+              sizeOption: selectedSize!,
             });
             setAdded(true);
           }}

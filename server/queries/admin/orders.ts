@@ -148,6 +148,8 @@ export type AdminOrderDetail = {
     price: number;
     quantity: number;
     variantName: string | null;
+    size: string | null;
+    sizeOption: string | null;
     productSlug: string | null;
     productActive: boolean | null;
     imageUrl: string | null;
@@ -209,6 +211,8 @@ export async function getAdminOrderById(
       sku: item.sku,
       price: Number(item.price),
       quantity: item.quantity,
+      size: item.size,
+      sizeOption: item.sizeOption,
       variantName: item.variantName ?? item.variant?.name ?? null,
       productSlug: item.product?.slug ?? null,
       productActive: item.product?.isActive ?? null,

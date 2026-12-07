@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveCartLine, type CartProductData } from "../../types/cart";
+import { getCartLineKey, hasMatchingSelectedSize, resolveCartLine, type CartProductData } from "../../types/cart";
 
 function makeProduct(
   overrides: Partial<CartProductData> = {},
@@ -16,6 +16,9 @@ function makeProduct(
     isActive: true,
     hasSizeOptions: false,
     hasColorOptions: false,
+    allowCustomSize: false,
+    sizeUnit: null,
+    characteristics: [],
     image: null,
     categoryName: "Кольца",
     variants: [],
@@ -23,15 +26,33 @@ function makeProduct(
   };
 }
 
-test("products without option axes keep their existing stock behavior", () => {
+test("size-less legacy products are blocked from the cart", () => {
   const line = resolveCartLine(
     { productId: "ring-1", quantity: 1 },
     [makeProduct()],
   );
 
-  assert.equal(line.status, "available");
-  assert.equal(line.availableStock, 3);
+  assert.equal(line.status, "size_required");
+  assert.equal(line.availableStock, 0);
   assert.equal(line.variantName, null);
+});
+
+test("selected sizes must match the selected variant and distinguish cart lines", () => {
+  const variant = { size: "18" };
+  assert.equal(hasMatchingSelectedSize({ size: "18" }, variant), true);
+  assert.equal(hasMatchingSelectedSize({ size: "19" }, variant), false);
+  assert.equal(hasMatchingSelectedSize({}, variant), false);
+  assert.notEqual(
+    getCartLineKey({ productId: "ring-1", variantId: "v1", size: "18", quantity: 1 }),
+    getCartLineKey({ productId: "ring-1", variantId: "v1", size: "19", quantity: 1 }),
+  );
+});
+
+test("custom sizes require the explicit custom-size option and a valid measurement", () => {
+  const variant = { size: "Индивидуальный размер" };
+  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, variant, true), true);
+  assert.equal(hasMatchingSelectedSize({ size: "0", sizeOption: "Индивидуальный размер" }, variant, true), false);
+  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, variant, false), false);
 });
 
 test("configured products cannot enter the cart without a chosen combination", () => {
@@ -40,7 +61,7 @@ test("configured products cannot enter the cart without a chosen combination", (
     [makeProduct({ hasSizeOptions: true })],
   );
 
-  assert.equal(line.status, "unavailable");
+  assert.equal(line.status, "size_required");
   assert.equal(line.availableStock, 0);
 });
 
@@ -60,19 +81,20 @@ test("legacy variants without configured option values fail closed", () => {
             price: null,
             stock: 5,
             isActive: true,
+            attributes: {},
           },
         ],
       }),
     ],
   );
 
-  assert.equal(line.status, "unavailable");
+  assert.equal(line.status, "size_required");
   assert.equal(line.availableStock, 0);
 });
 
 test("the cart resolves the selected combination and displays its attributes", () => {
   const line = resolveCartLine(
-    { productId: "ring-1", variantId: "variant-18-silver", quantity: 1 },
+    { productId: "ring-1", variantId: "variant-18-silver", size: "18", quantity: 1 },
     [
       makeProduct({
         hasSizeOptions: true,
@@ -87,6 +109,7 @@ test("the cart resolves the selected combination and displays its attributes", (
             price: "27000",
             stock: 2,
             isActive: true,
+            attributes: {},
           },
         ],
       }),
@@ -105,32 +128,34 @@ test("out of stock and disabled combinations cannot be purchased", () => {
       {
         id: "gold",
         name: "Золото",
-        size: null,
+        size: "Standard",
         colorName: "Золото",
         colorHex: "#D4AF37",
         price: null,
         stock: 0,
         isActive: true,
+        attributes: {},
       },
       {
         id: "rose",
         name: "Розовое золото",
-        size: null,
+        size: "Standard",
         colorName: "Розовое золото",
         colorHex: "#B76E79",
         price: null,
         stock: 4,
         isActive: false,
+        attributes: {},
       },
     ],
   });
 
   assert.equal(
-    resolveCartLine({ productId: "ring-1", variantId: "gold", quantity: 1 }, [product]).status,
+    resolveCartLine({ productId: "ring-1", variantId: "gold", size: "Standard", quantity: 1 }, [product]).status,
     "out_of_stock",
   );
   assert.equal(
-    resolveCartLine({ productId: "ring-1", variantId: "rose", quantity: 1 }, [product]).status,
+    resolveCartLine({ productId: "ring-1", variantId: "rose", size: "Standard", quantity: 1 }, [product]).status,
     "unavailable",
   );
 });

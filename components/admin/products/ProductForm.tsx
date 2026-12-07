@@ -62,7 +62,7 @@ const emptyValues: ProductFormValues = {
   isBestseller: false,
   isFeatured: false,
   isActive: true,
-  hasSizeOptions: false,
+  hasSizeOptions: true,
   hasColorOptions: false,
   seoTitle: "",
   seoDescription: "",
@@ -307,11 +307,12 @@ export function ProductForm({
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex items-center gap-2 text-sm">
             <input
-              checked={values.hasSizeOptions}
+              checked={mode === "create" || values.hasSizeOptions}
+              disabled={mode === "create" || Boolean(initialValues?.hasSizeOptions)}
               onChange={(e) => updateField("hasSizeOptions", e.target.checked)}
               type="checkbox"
             />
-            Выбор размера
+            Размеры товара
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -321,6 +322,9 @@ export function ProductForm({
             />
             Выбор цвета
           </label>
+          <p className="text-xs leading-relaxed text-neutral-500 md:col-span-2">
+            Для каждого товара настройте размеры в списке вариантов. Для украшения одного размера добавьте вариант «Стандартный размер». У старых товаров настройку можно включить и заполнить постепенно.
+          </p>
           {(
             [
               ["isActive", "Active"],

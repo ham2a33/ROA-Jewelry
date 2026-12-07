@@ -48,20 +48,12 @@ export async function submitCheckoutOrder(
     };
   }
 
-  const whatsappContact = await getWhatsAppContactSettings();
-
-  if (!isWhatsAppConfigured(whatsappContact)) {
-    return {
-      success: false,
-      code: "whatsapp",
-      message: "WhatsApp менеджера временно недоступен.",
-    };
-  }
-
   const cartItems: CartItem[] = parsed.data.cartItems.map((item) => ({
     productId: item.productId,
     quantity: item.quantity,
     variantId: item.variantId ?? null,
+    size: item.size ?? null,
+    sizeOption: item.sizeOption ?? null,
   }));
 
   const preview = await buildCheckoutPreview(cartItems);
@@ -71,7 +63,18 @@ export async function submitCheckoutOrder(
       success: false,
       code: "cart",
       message:
-        "Некоторые товары больше недоступны или их количество изменилось. Вернитесь в корзину и обновите заказ.",
+        preview.hasMissingSize
+          ? "Пожалуйста, выберите размер товара."
+          : "Некоторые товары больше недоступны или их количество изменилось. Вернитесь в корзину и обновите заказ.",
+    };
+  }
+
+  const whatsappContact = await getWhatsAppContactSettings();
+  if (!isWhatsAppConfigured(whatsappContact)) {
+    return {
+      success: false,
+      code: "whatsapp",
+      message: "WhatsApp менеджера временно недоступен.",
     };
   }
 
@@ -110,6 +113,8 @@ export async function submitCheckoutOrder(
               variantId: line.variantId,
               productName: line.productName,
               variantName: line.variantName,
+              size: line.size,
+              sizeOption: line.sizeOption,
               sku: line.sku,
               price: line.unitPrice,
               quantity: line.quantity,

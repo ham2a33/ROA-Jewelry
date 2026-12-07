@@ -24,6 +24,8 @@ type AddToCartInput = {
   productId: string;
   quantity: number;
   variantId?: string | null;
+  size: string;
+  sizeOption: string;
 };
 
 type CartContextValue = {
@@ -35,8 +37,10 @@ type CartContextValue = {
     productId: string,
     quantity: number,
     variantId?: string | null,
+    size?: string | null,
+    sizeOption?: string | null,
   ) => void;
-  removeFromCart: (productId: string, variantId?: string | null) => void;
+  removeFromCart: (productId: string, variantId?: string | null, size?: string | null, sizeOption?: string | null) => void;
   clearCart: () => void;
   setCartCount: (count: number) => void;
 };
@@ -50,8 +54,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     getCartServerSnapshot,
   );
 
-  const addToCart = useCallback(({ productId, quantity, variantId }: AddToCartInput) => {
-    if (quantity < 1) {
+  const addToCart = useCallback(({ productId, quantity, variantId, size, sizeOption }: AddToCartInput) => {
+    if (quantity < 1 || !size.trim() || !sizeOption.trim() || !variantId) {
       return;
     }
 
@@ -59,19 +63,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       productId,
       quantity,
       variantId: variantId ?? null,
+      size: size.trim(),
+      sizeOption: sizeOption.trim(),
     });
   }, []);
 
   const updateQuantity = useCallback(
-    (productId: string, quantity: number, variantId?: string | null) => {
-      updateCartQuantity(productId, quantity, variantId);
+    (productId: string, quantity: number, variantId?: string | null, size?: string | null, sizeOption?: string | null) => {
+      updateCartQuantity(productId, quantity, variantId, size, sizeOption);
     },
     [],
   );
 
   const removeFromCartItem = useCallback(
-    (productId: string, variantId?: string | null) => {
-      removeFromCart(productId, variantId);
+    (productId: string, variantId?: string | null, size?: string | null, sizeOption?: string | null) => {
+      removeFromCart(productId, variantId, size, sizeOption);
     },
     [],
   );

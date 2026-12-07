@@ -16,6 +16,8 @@ export const cartProductSelect = {
   isActive: true,
   hasSizeOptions: true,
   hasColorOptions: true,
+  allowCustomSize: true,
+  sizeUnit: true,
   category: {
     select: {
       name: true,
@@ -54,7 +56,12 @@ export const cartProductSelect = {
       colorName: true,
       colorHex: true,
       isActive: true,
+      attributes: true,
     },
+  },
+  characteristics: {
+    orderBy: { sortOrder: "asc" },
+    select: { key: true, name: true, unit: true, isVariant: true },
   },
 } as const;
 

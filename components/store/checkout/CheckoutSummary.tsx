@@ -37,7 +37,7 @@ export function CheckoutSummary({
         {lines.map((line) => (
           <li
             className="flex gap-4 border-b border-border/50 pb-5 last:border-b-0 last:pb-0"
-            key={`${line.productId}:${line.variantId ?? ""}`}
+            key={`${line.productId}:${line.variantId ?? ""}:${line.size}`}
           >
             <CoverImageFrame className="h-24 w-[4.5rem] shrink-0 rounded-xl bg-muted">
               {line.image ? (
@@ -64,6 +64,9 @@ export function CheckoutSummary({
                     ? line.variantName
                     : `Размер: ${line.variantName}`}
                 </p>
+              ) : null}
+              {!line.variantName?.includes("Размер:") ? (
+                <p className="mt-1 text-xs text-muted-foreground">Размер: {line.size}</p>
               ) : null}
               <p className="mt-1 text-xs text-muted-foreground">
                 {formatPrice(line.unitPrice)} × {line.quantity}

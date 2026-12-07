@@ -48,7 +48,7 @@ function syncQuantitiesWithStock(
       line.availableStock > 0 &&
       item.quantity > line.availableStock
     ) {
-      updateCartQuantity(item.productId, line.availableStock, item.variantId);
+      updateCartQuantity(item.productId, line.availableStock, item.variantId, item.size, item.sizeOption);
     }
   }
 }
@@ -144,12 +144,16 @@ export function CartPage() {
                     line.cartItem.productId,
                     quantity,
                     line.cartItem.variantId,
+                    line.cartItem.size,
+                    line.cartItem.sizeOption,
                   )
                 }
                 onRemove={() =>
                   removeFromCart(
                     line.cartItem.productId,
                     line.cartItem.variantId,
+                    line.cartItem.size,
+                    line.cartItem.sizeOption,
                   )
                 }
               />

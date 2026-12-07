@@ -6,6 +6,8 @@ import type {
   ProductPageData,
   ProductPageImage,
   ProductPageVariant,
+  ProductCharacteristic,
+  ProductSizeGuideRow,
 } from "@/types/product-page";
 
 type MediaRecord = {
@@ -38,7 +40,29 @@ type ProductVariantRecord = {
   isActive: boolean;
   image: MediaRecord | null;
   images: ProductImageRecord[];
+  attributes: unknown;
 };
+
+function toStringRecord(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([key, entry]) =>
+    typeof entry === "string" ? [[key, entry]] : [],
+  ));
+}
+
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+}
+
+function toSizeGuide(value: unknown): ProductSizeGuideRow[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as Record<string, unknown>;
+    if (typeof item.size !== "string" || typeof item.equivalent !== "string" || typeof item.measurement !== "string") return [];
+    return [{ size: item.size, equivalent: item.equivalent, measurement: item.measurement }];
+  });
+}
 
 function sortImages(images: ProductImageRecord[]): ProductPageImage[] {
   return [...images]
@@ -79,6 +103,7 @@ function mapVariant(variant: ProductVariantRecord): ProductPageVariant {
     colorHex: variant.colorHex,
     image: toMediaRef(variant.image),
     images: sortImages(variant.images),
+    attributes: toStringRecord(variant.attributes),
     isActive: variant.isActive,
     sortOrder: variant.sortOrder,
   };
@@ -103,6 +128,25 @@ export function mapProductPage(product: {
   isFeatured: boolean;
   hasSizeOptions: boolean;
   hasColorOptions: boolean;
+  attributes: unknown;
+  sizeSystem: string | null;
+  sizeSystemLabel: string | null;
+  sizeUnit: string | null;
+  sizeInstructions: string | null;
+  sizeGuide: unknown;
+  allowCustomSize: boolean;
+  isStandardSize: boolean;
+  characteristics: Array<{
+    id: string;
+    key: string;
+    name: string;
+    type: ProductCharacteristic["type"];
+    unit: string | null;
+    options: unknown;
+    isVariant: boolean;
+    isRequired: boolean;
+    sortOrder: number;
+  }>;
   category: {
     id: string;
     name: string;
@@ -130,6 +174,18 @@ export function mapProductPage(product: {
     isFeatured: product.isFeatured,
     hasSizeOptions: product.hasSizeOptions,
     hasColorOptions: product.hasColorOptions,
+    attributes: toStringRecord(product.attributes),
+    characteristics: product.characteristics.map((item) => ({
+      ...item,
+      options: toStringArray(item.options),
+    })),
+    sizeSystem: product.sizeSystem,
+    sizeSystemLabel: product.sizeSystemLabel,
+    sizeUnit: product.sizeUnit,
+    sizeInstructions: product.sizeInstructions,
+    sizeGuide: toSizeGuide(product.sizeGuide),
+    allowCustomSize: product.allowCustomSize,
+    isStandardSize: product.isStandardSize,
     category: {
       id: product.category.id,
       name: product.category.name,

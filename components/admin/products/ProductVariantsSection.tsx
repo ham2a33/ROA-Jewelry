@@ -26,13 +26,17 @@ type VariantRow = {
   colorHex: string;
   image: AdminMediaPickerValue;
   images: ProductGalleryImage[];
+  attributes: Record<string, string>;
 };
+type VariantAttribute = { key: string; name: string; unit: string | null; options: string[] };
 
 type ProductVariantsSectionProps = {
   productId: string;
   hasSizeOptions: boolean;
   hasColorOptions: boolean;
+  isStandardSize?: boolean;
   variants: VariantRow[];
+  variantAttributes?: VariantAttribute[];
 };
 
 function emptyVariant(): VariantRow {
@@ -47,6 +51,7 @@ function emptyVariant(): VariantRow {
     colorHex: "#D4AF37",
     image: null,
     images: [],
+    attributes: {},
   };
 }
 
@@ -71,7 +76,9 @@ export function ProductVariantsSection({
   productId,
   hasSizeOptions,
   hasColorOptions,
+  isStandardSize = false,
   variants: initialVariants,
+  variantAttributes = [],
 }: ProductVariantsSectionProps) {
   const router = useRouter();
   const [variants, setVariants] = useState(initialVariants);
@@ -97,7 +104,7 @@ export function ProductVariantsSection({
           name: makeVariantName(variant, hasSizeOptions, hasColorOptions),
           productId,
           price: variant.price || null,
-          size: hasSizeOptions ? variant.size.trim() : null,
+          size: hasSizeOptions ? (isStandardSize ? "Стандартный размер" : variant.size.trim()) : null,
           colorName: hasColorOptions ? variant.colorName.trim() : null,
           colorHex: hasColorOptions ? variant.colorHex.trim() : null,
           imageId: variant.image?.id ?? null,
@@ -159,11 +166,13 @@ export function ProductVariantsSection({
 
     return (
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+        {variantAttributes.map((attribute) => <label key={attribute.key} className="text-xs text-neutral-600">{attribute.name}{attribute.options.length ? <select value={variant.attributes[attribute.key] ?? ""} onChange={(event) => update({ attributes: { ...variant.attributes, [attribute.key]: event.target.value } })} className="mt-1 h-9 w-full rounded border px-2 text-sm"> <option value="">Выберите</option>{attribute.options.map((option) => <option key={option}>{option}</option>)}</select> : <input value={variant.attributes[attribute.key] ?? ""} onChange={(event) => update({ attributes: { ...variant.attributes, [attribute.key]: event.target.value } })} className="mt-1 h-9 w-full rounded border px-2 text-sm" />}</label>)}
         {hasSizeOptions ? (
           <label className="text-xs text-neutral-600">
             Размер
             <input
-              value={variant.size}
+              value={isStandardSize ? "Стандартный размер" : variant.size}
+              readOnly={isStandardSize}
               onChange={(event) => update({ size: event.target.value })}
               placeholder="Например, 18"
               className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
@@ -288,9 +297,9 @@ export function ProductVariantsSection({
     <AdminCard title={isStructured ? "Размеры, цвета и наличие" : "Варианты товара"}>
       <div className="space-y-5">
         <p className="text-sm text-neutral-600">
-          {isStructured
-            ? "Каждая строка задаёт конкретную комбинацию размера и цвета. Нулевой остаток или выключенный вариант недоступны покупателю."
-            : "Для товара без выбора размера и цвета можно оставить список вариантов в прежнем формате."}
+          {hasSizeOptions
+            ? "Добавьте отдельный вариант для каждого доступного размера. Для одноразмерного украшения укажите «Стандартный размер». При выборе цвета задайте варианты для каждой комбинации размера и цвета."
+            : "Чтобы товар можно было купить, включите «Размеры товара» в основных данных и добавьте здесь размер для каждого варианта. Существующие варианты можно дополнить, не создавая отдельную систему размеров."}
         </p>
 
         {variants.map((variant, index) => (

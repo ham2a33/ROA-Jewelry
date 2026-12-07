@@ -53,6 +53,9 @@ export function mapCartProduct(product: {
   isActive: boolean;
   hasSizeOptions: boolean;
   hasColorOptions: boolean;
+  allowCustomSize: boolean;
+  sizeUnit: string | null;
+  characteristics: Array<{ key: string; name: string; unit: string | null; isVariant: boolean }>;
   category: { name: string };
   images: ProductImageRecord[];
   variants: Array<{
@@ -64,8 +67,15 @@ export function mapCartProduct(product: {
     price: { toString(): string } | null;
     stock: number;
     isActive: boolean;
+    attributes: unknown;
   }>;
 }): CartProductData {
+  const toAttributes = (value: unknown): Record<string, string> => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).flatMap(([key, entry]) =>
+      typeof entry === "string" ? [[key, entry]] : [],
+    ));
+  };
   return {
     id: product.id,
     name: product.name,
@@ -77,6 +87,9 @@ export function mapCartProduct(product: {
     isActive: product.isActive,
     hasSizeOptions: product.hasSizeOptions,
     hasColorOptions: product.hasColorOptions,
+    allowCustomSize: product.allowCustomSize,
+    sizeUnit: product.sizeUnit,
+    characteristics: product.characteristics,
     image: pickPrimaryImage(product.images),
     categoryName: product.category.name,
     variants: product.variants.map((variant) => ({
@@ -88,6 +101,7 @@ export function mapCartProduct(product: {
       price: variant.price?.toString() ?? null,
       stock: variant.stock,
       isActive: variant.isActive,
+      attributes: toAttributes(variant.attributes),
     })),
   };
 }

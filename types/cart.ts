@@ -4,6 +4,9 @@ export type CartItem = {
   productId: string;
   quantity: number;
   variantId?: string | null;
+  /** Explicitly selected size; optional only for legacy browser cart entries. */
+  size?: string | null;
+  sizeOption?: string | null;
 };
 
 export const CART_STORAGE_KEY = "roa-cart";
@@ -17,7 +20,30 @@ export type CartProductVariant = {
   price: string | null;
   stock: number;
   isActive: boolean;
+  attributes: Record<string, string>;
 };
+
+export type CartProductCharacteristic = {
+  key: string;
+  name: string;
+  unit: string | null;
+  isVariant: boolean;
+};
+
+export function hasMatchingSelectedSize(
+  item: Pick<CartItem, "size" | "sizeOption">,
+  variant: Pick<CartProductVariant, "size"> | null | undefined,
+  allowCustomSize = false,
+): boolean {
+  const selectedSize = item.size?.trim();
+  const selectedOption = item.sizeOption?.trim() || selectedSize;
+  if (selectedOption === "Индивидуальный размер") {
+    const measurement = Number(selectedSize?.replace(",", "."));
+    return Boolean(allowCustomSize && variant?.size?.trim() === selectedOption &&
+      Number.isFinite(measurement) && measurement > 0 && measurement <= 500);
+  }
+  return Boolean(selectedSize && variant?.size?.trim() === selectedOption && selectedSize === selectedOption);
+}
 
 export type CartProductData = {
   id: string;
@@ -30,12 +56,15 @@ export type CartProductData = {
   isActive: boolean;
   hasSizeOptions: boolean;
   hasColorOptions: boolean;
+  allowCustomSize: boolean;
+  sizeUnit: string | null;
+  characteristics: CartProductCharacteristic[];
   image: MediaRef | null;
   categoryName: string;
   variants: CartProductVariant[];
 };
 
-export type CartLineStatus = "available" | "out_of_stock" | "unavailable";
+export type CartLineStatus = "available" | "out_of_stock" | "unavailable" | "size_required";
 
 export type ResolvedCartLine = {
   key: string;
@@ -49,7 +78,7 @@ export type ResolvedCartLine = {
 };
 
 export function getCartLineKey(item: CartItem): string {
-  return `${item.productId}:${item.variantId ?? ""}`;
+  return `${item.productId}:${item.variantId ?? ""}:${item.sizeOption ?? item.size ?? ""}:${item.size ?? ""}`;
 }
 
 export function resolveCartLine(
@@ -89,6 +118,33 @@ export function resolveCartLine(
     };
   }
 
+  const selectedSize = item.size?.trim();
+  if (!selectedSize) {
+    return {
+      key: getCartLineKey(item),
+      cartItem: item,
+      product,
+      variantName: variant?.name ?? null,
+      currentPrice: variant?.price ?? product.price,
+      compareAtPrice: product.compareAtPrice,
+      availableStock: 0,
+      status: "size_required",
+    };
+  }
+
+  if (!hasMatchingSelectedSize(item, variant, product.allowCustomSize)) {
+    return {
+      key: getCartLineKey(item),
+      cartItem: item,
+      product,
+      variantName: variant?.name ?? null,
+      currentPrice: variant?.price ?? product.price,
+      compareAtPrice: product.compareAtPrice,
+      availableStock: 0,
+      status: "unavailable",
+    };
+  }
+
   if ((product.hasSizeOptions || product.hasColorOptions) && !variant) {
     return {
       key: getCartLineKey(item),
@@ -103,7 +159,7 @@ export function resolveCartLine(
   }
 
   if (
-    (product.hasSizeOptions && !variant?.size) ||
+    !variant?.size ||
     (product.hasColorOptions && (!variant?.colorName || !variant.colorHex))
   ) {
     return {
@@ -127,8 +183,12 @@ export function resolveCartLine(
     product,
     variantName: variant
       ? [
-          variant.size ? `Размер: ${variant.size}` : null,
+          item.size ? `Размер: ${item.size}${variant.size === "Индивидуальный размер" && product.sizeUnit ? ` ${product.sizeUnit}` : ""}` : null,
           variant.colorName ? `Цвет: ${variant.colorName}` : null,
+          ...product.characteristics.filter((characteristic) => characteristic.isVariant).flatMap((characteristic) => {
+            const value = variant.attributes[characteristic.key];
+            return value ? [`${characteristic.name}: ${value}${characteristic.unit ? ` ${characteristic.unit}` : ""}`] : [];
+          }),
         ]
             .filter(Boolean)
             .join(" · ") || variant.name

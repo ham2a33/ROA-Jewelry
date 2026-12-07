@@ -30,6 +30,7 @@ export function ProductDetailsList({ product }: ProductDetailsListProps) {
     product.category.name
       ? { label: "Категория", value: product.category.name }
       : null,
+    ...product.characteristics.filter((item) => !item.isVariant).map((item) => ({ label: item.name, value: product.attributes[item.key] ? `${product.attributes[item.key]}${item.unit ? ` ${item.unit}` : ""}` : "" })),
   ].filter((item): item is { label: string; value: string } =>
     Boolean(item?.value),
   );

@@ -4,6 +4,7 @@ import { AdminPageHeader } from "@/components/admin/ui/AdminPageHeader";
 import { ProductImagesSection } from "@/components/admin/products/ProductImagesSection";
 import { ProductForm } from "@/components/admin/products/ProductForm";
 import { ProductVariantsSection } from "@/components/admin/products/ProductVariantsSection";
+import { ProductOptionsSection } from "@/components/admin/products/ProductOptionsSection";
 import { requirePermission } from "@/lib/auth/guards";
 import {
   getAdminCategoriesForSelect,
@@ -78,10 +79,15 @@ export default async function AdminProductEditPage({ params }: PageProps) {
         />
       </div>
       <div className="mt-6">
+        <ProductOptionsSection productId={product.id} sizeSystem={product.sizeSystem} sizeSystemLabel={product.sizeSystemLabel} sizeUnit={product.sizeUnit} sizeInstructions={product.sizeInstructions} sizeGuide={Array.isArray(product.sizeGuide) ? product.sizeGuide as { size: string; equivalent: string; measurement: string }[] : []} allowCustomSize={product.allowCustomSize} isStandardSize={product.isStandardSize} attributes={product.attributes && typeof product.attributes === "object" && !Array.isArray(product.attributes) ? product.attributes as Record<string, string> : {}} characteristics={product.characteristics} />
+      </div>
+      <div className="mt-6">
         <ProductVariantsSection
           productId={product.id}
           hasSizeOptions={product.hasSizeOptions}
           hasColorOptions={product.hasColorOptions}
+          isStandardSize={product.isStandardSize}
+          variantAttributes={product.characteristics.filter((item) => item.isVariant).map((item) => ({ key: item.key, name: item.name, unit: item.unit, options: Array.isArray(item.options) ? item.options.filter((value): value is string => typeof value === "string") : [] }))}
           variants={product.variants.map((variant) => ({
             id: variant.id,
             name: variant.name,
@@ -111,6 +117,7 @@ export default async function AdminProductEditPage({ params }: PageProps) {
               isPrimary: image.isPrimary,
               sortOrder: image.sortOrder,
             })),
+            attributes: variant.attributes && typeof variant.attributes === "object" && !Array.isArray(variant.attributes) ? Object.fromEntries(Object.entries(variant.attributes).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
           }))}
         />
       </div>
