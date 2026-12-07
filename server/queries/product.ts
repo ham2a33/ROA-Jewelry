@@ -67,6 +67,7 @@ export const productPageSelect = {
     select: {
       id: true,
       name: true,
+      optionLabel: true,
       sku: true,
       price: true,
       stock: true,
@@ -105,6 +106,7 @@ export const productPageSelect = {
       sortOrder: true,
     },
   },
+  sizeOptions: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true, isAvailable: true, isStandard: true, isCustom: true, sortOrder: true } },
 } as const;
 
 export async function getProductBySlug(

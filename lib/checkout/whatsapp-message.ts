@@ -6,8 +6,9 @@ function formatProductLine(line: CheckoutOrderLine, index: number): string {
   const title = line.variantName
     ? `${line.productName} — ${line.variantName}`
     : line.productName;
+  const size = line.size ? `; размер: ${line.size}` : "";
 
-  return `${index + 1}. ${title} — ${formatPrice(line.unitPrice)} × ${line.quantity} = ${formatPrice(line.lineTotal)}`;
+  return `${index + 1}. ${title}${size} — ${formatPrice(line.unitPrice)} × ${line.quantity} = ${formatPrice(line.lineTotal)}`;
 }
 
 function buildCustomerBlock(form: CheckoutFormInput): string {

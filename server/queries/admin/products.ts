@@ -148,6 +148,7 @@ export async function getAdminProductById(id: string) {
           },
         },
       },
+      sizeOptions: { orderBy: { sortOrder: "asc" } },
       characteristics: { orderBy: { sortOrder: "asc" } },
       _count: { select: { orderItems: true } },
     },

@@ -80,9 +80,9 @@ export function CartItem({ line, onQuantityChange, onRemove }: CartItemProps) {
               </p>
             ) : null}
 
-            {line.cartItem.size && !line.variantName?.includes("Размер:") ? (
+            {line.cartItem.size ? (
               <p className="mt-1 text-sm text-muted-foreground">
-                Размер: {line.cartItem.size}{line.cartItem.sizeOption === "Индивидуальный размер" && product?.sizeUnit ? ` ${product.sizeUnit}` : ""}
+                Размер: {line.cartItem.size}{product?.sizeUnit && !product.sizeOptions.find((option) => option.label === line.cartItem.sizeOption)?.isStandard ? ` ${product.sizeUnit}` : ""}
               </p>
             ) : null}
 

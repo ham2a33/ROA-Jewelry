@@ -55,12 +55,14 @@ export function mapCartProduct(product: {
   hasColorOptions: boolean;
   allowCustomSize: boolean;
   sizeUnit: string | null;
+  sizeOptions: CartProductData["sizeOptions"];
   characteristics: Array<{ key: string; name: string; unit: string | null; isVariant: boolean }>;
   category: { name: string };
   images: ProductImageRecord[];
   variants: Array<{
     id: string;
     name: string;
+    optionLabel: string | null;
     size: string | null;
     colorName: string | null;
     colorHex: string | null;
@@ -89,12 +91,14 @@ export function mapCartProduct(product: {
     hasColorOptions: product.hasColorOptions,
     allowCustomSize: product.allowCustomSize,
     sizeUnit: product.sizeUnit,
+    sizeOptions: product.sizeOptions,
     characteristics: product.characteristics,
     image: pickPrimaryImage(product.images),
     categoryName: product.category.name,
     variants: product.variants.map((variant) => ({
       id: variant.id,
       name: variant.name,
+      optionLabel: variant.optionLabel,
       size: variant.size,
       colorName: variant.colorName,
       colorHex: variant.colorHex,

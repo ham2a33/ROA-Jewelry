@@ -4,8 +4,8 @@ import type { CheckoutFormInput } from "@/lib/validations/checkout";
 export type CheckoutOrderLine = {
   productId: string;
   variantId: string | null;
-  size: string;
-  sizeOption: string;
+  size: string | null;
+  sizeOption: string | null;
   productName: string;
   variantName: string | null;
   sku: string;

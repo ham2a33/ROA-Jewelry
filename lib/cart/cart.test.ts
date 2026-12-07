@@ -18,6 +18,7 @@ function makeProduct(
     hasColorOptions: false,
     allowCustomSize: false,
     sizeUnit: null,
+    sizeOptions: [{ label: "18", isAvailable: true, isStandard: false, isCustom: false, sortOrder: 0 }],
     characteristics: [],
     image: null,
     categoryName: "Кольца",
@@ -26,10 +27,10 @@ function makeProduct(
   };
 }
 
-test("size-less legacy products are blocked from the cart", () => {
+test("size-enabled products require an explicit size selection", () => {
   const line = resolveCartLine(
     { productId: "ring-1", quantity: 1 },
-    [makeProduct()],
+    [makeProduct({ hasSizeOptions: true })],
   );
 
   assert.equal(line.status, "size_required");
@@ -37,22 +38,39 @@ test("size-less legacy products are blocked from the cart", () => {
   assert.equal(line.variantName, null);
 });
 
-test("selected sizes must match the selected variant and distinguish cart lines", () => {
+test("available product sizes are independent from the legacy variant size field", () => {
   const variant = { size: "18" };
-  assert.equal(hasMatchingSelectedSize({ size: "18" }, variant), true);
-  assert.equal(hasMatchingSelectedSize({ size: "19" }, variant), false);
-  assert.equal(hasMatchingSelectedSize({}, variant), false);
+  const availableSizes = [{ label: "18", isAvailable: true, isCustom: false }];
+  assert.equal(hasMatchingSelectedSize({ size: "18", sizeOption: "18" }, availableSizes, true), true);
+  assert.equal(hasMatchingSelectedSize({ size: "19", sizeOption: "19" }, availableSizes, true), false);
+  assert.equal(hasMatchingSelectedSize({}, availableSizes, true), false);
+  assert.equal(hasMatchingSelectedSize({ size: "19", sizeOption: "19" }, availableSizes, false), true);
+  assert.equal(variant.size, "18"); // The size stored on a variant does not control the selected product size.
   assert.notEqual(
     getCartLineKey({ productId: "ring-1", variantId: "v1", size: "18", quantity: 1 }),
     getCartLineKey({ productId: "ring-1", variantId: "v1", size: "19", quantity: 1 }),
   );
 });
 
+test("the same variant can be added with two different independent sizes", () => {
+  const product = makeProduct({
+    hasSizeOptions: true,
+    sizeOptions: ["18", "20"].map((label, sortOrder) => ({ label, sortOrder, isAvailable: true, isStandard: false, isCustom: false })),
+    variants: [{ id: "ambra-3ct", name: "Размер: Ambra 3 ct", optionLabel: "Кольцо Ambra 3 ct", size: "legacy-value", colorName: null, colorHex: null, price: "32000", stock: 4, isActive: true, attributes: {} }],
+  });
+  const eighteen = resolveCartLine({ productId: product.id, variantId: "ambra-3ct", size: "18", sizeOption: "18", quantity: 1 }, [product]);
+  const twenty = resolveCartLine({ productId: product.id, variantId: "ambra-3ct", size: "20", sizeOption: "20", quantity: 1 }, [product]);
+  assert.equal(eighteen.status, "available");
+  assert.equal(twenty.status, "available");
+  assert.equal(eighteen.variantName, "Кольцо Ambra 3 ct");
+  assert.notEqual(eighteen.key, twenty.key);
+});
+
 test("custom sizes require the explicit custom-size option and a valid measurement", () => {
-  const variant = { size: "Индивидуальный размер" };
-  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, variant, true), true);
-  assert.equal(hasMatchingSelectedSize({ size: "0", sizeOption: "Индивидуальный размер" }, variant, true), false);
-  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, variant, false), false);
+  const options = [{ label: "Индивидуальный размер", isAvailable: true, isCustom: true }];
+  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, options, true, true), true);
+  assert.equal(hasMatchingSelectedSize({ size: "0", sizeOption: "Индивидуальный размер" }, options, true, true), false);
+  assert.equal(hasMatchingSelectedSize({ size: "17,5", sizeOption: "Индивидуальный размер" }, options, true, false), false);
 });
 
 test("configured products cannot enter the cart without a chosen combination", () => {
@@ -75,6 +93,7 @@ test("legacy variants without configured option values fail closed", () => {
           {
             id: "legacy-variant",
             name: "18",
+            optionLabel: "18",
             size: null,
             colorName: null,
             colorHex: null,
@@ -94,7 +113,7 @@ test("legacy variants without configured option values fail closed", () => {
 
 test("the cart resolves the selected combination and displays its attributes", () => {
   const line = resolveCartLine(
-    { productId: "ring-1", variantId: "variant-18-silver", size: "18", quantity: 1 },
+    { productId: "ring-1", variantId: "variant-18-silver", size: "18", sizeOption: "18", quantity: 1 },
     [
       makeProduct({
         hasSizeOptions: true,
@@ -103,6 +122,7 @@ test("the cart resolves the selected combination and displays its attributes", (
           {
             id: "variant-18-silver",
             name: "legacy label",
+            optionLabel: "Ambra 3 ct",
             size: "18",
             colorName: "Серебро",
             colorHex: "#C0C0C0",
@@ -118,7 +138,7 @@ test("the cart resolves the selected combination and displays its attributes", (
 
   assert.equal(line.status, "available");
   assert.equal(line.currentPrice, "27000");
-  assert.equal(line.variantName, "Размер: 18 · Цвет: Серебро");
+  assert.equal(line.variantName, "Ambra 3 ct · Цвет: Серебро");
 });
 
 test("out of stock and disabled combinations cannot be purchased", () => {
@@ -128,6 +148,7 @@ test("out of stock and disabled combinations cannot be purchased", () => {
       {
         id: "gold",
         name: "Золото",
+        optionLabel: "Золото",
         size: "Standard",
         colorName: "Золото",
         colorHex: "#D4AF37",
@@ -139,6 +160,7 @@ test("out of stock and disabled combinations cannot be purchased", () => {
       {
         id: "rose",
         name: "Розовое золото",
+        optionLabel: "Розовое золото",
         size: "Standard",
         colorName: "Розовое золото",
         colorHex: "#B76E79",

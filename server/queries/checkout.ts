@@ -36,6 +36,7 @@ const checkoutProductSelect = {
   hasColorOptions: true,
   allowCustomSize: true,
   sizeUnit: true,
+  sizeOptions: { orderBy: { sortOrder: "asc" }, select: { label: true, isAvailable: true, isStandard: true, isCustom: true, sortOrder: true } },
   characteristics: { orderBy: { sortOrder: "asc" }, select: { key: true, name: true, unit: true, isVariant: true, isRequired: true } },
   category: {
     select: {
@@ -60,15 +61,13 @@ const checkoutProductSelect = {
     },
   },
   variants: {
-    where: {
-      isActive: true,
-    },
     orderBy: {
       sortOrder: "asc",
     },
     select: {
       id: true,
       name: true,
+      optionLabel: true,
       sku: true,
       price: true,
       stock: true,
@@ -125,11 +124,13 @@ type CheckoutProductRecord = {
   hasColorOptions: boolean;
   allowCustomSize: boolean;
   sizeUnit: string | null;
+  sizeOptions: Array<{ label: string; isAvailable: boolean; isStandard: boolean; isCustom: boolean; sortOrder: number }>;
   characteristics: Array<{ key: string; name: string; unit: string | null; isVariant: boolean; isRequired: boolean }>;
   images: ProductImageRecord[];
   variants: Array<{
     id: string;
     name: string;
+    optionLabel: string | null;
     sku: string;
     price: { toString(): string } | null;
     stock: number;
@@ -150,8 +151,7 @@ function resolveCheckoutLine(
     return null;
   }
 
-  const selectedSize = item.size?.trim();
-  if (!selectedSize) return null;
+  const selectedSize = item.size?.trim() || null;
 
   const variantKey = item.variantId ?? null;
   const variant = variantKey
@@ -162,9 +162,10 @@ function resolveCheckoutLine(
     return null;
   }
 
-  if (!hasMatchingSelectedSize(item, variant, product.allowCustomSize)) {
+  if (!hasMatchingSelectedSize(item, product.sizeOptions, product.hasSizeOptions, product.allowCustomSize)) {
     return null;
   }
+  if (product.variants.length > 0 && !variant) return null;
   const attributes = variant?.attributes && typeof variant.attributes === "object" && !Array.isArray(variant.attributes) ? variant.attributes as Record<string, unknown> : {};
   if (product.characteristics.some((characteristic) => characteristic.isVariant && characteristic.isRequired && (!item.variantId || !attributes[characteristic.key]))) return null;
   if (
@@ -182,7 +183,7 @@ function resolveCheckoutLine(
   const priceNumber = Number(unitPrice);
   const variantName = variant
     ? [
-        item.size ? `Размер: ${item.size}${variant.size === "Индивидуальный размер" && product.sizeUnit ? ` ${product.sizeUnit}` : ""}` : null,
+        variant.optionLabel ?? variant.name,
         variant.colorName ? `Цвет: ${variant.colorName}` : null,
         ...product.characteristics.filter((characteristic) => characteristic.isVariant).flatMap((characteristic) => typeof attributes[characteristic.key] === "string" ? [`${characteristic.name}: ${attributes[characteristic.key]}${characteristic.unit ? ` ${characteristic.unit}` : ""}`] : []),
       ]
@@ -194,8 +195,8 @@ function resolveCheckoutLine(
   return {
     productId: product.id,
     variantId: variant?.id ?? null,
-    size: selectedSize,
-    sizeOption: item.sizeOption?.trim() || selectedSize,
+    size: product.hasSizeOptions && selectedSize ? `${selectedSize}${product.sizeUnit ? ` ${product.sizeUnit}` : ""}` : null,
+    sizeOption: product.hasSizeOptions ? item.sizeOption?.trim() || selectedSize : null,
     productName: product.name,
     variantName,
     sku: variant?.sku ?? product.sku,
@@ -232,7 +233,10 @@ export async function buildCheckoutPreview(
 
   const productMap = new Map(products.map((product) => [product.id, product]));
   const lines: CheckoutOrderLine[] = [];
-  const hasMissingSize = cartItems.some((item) => !item.size?.trim() || !item.sizeOption?.trim());
+  const hasMissingSize = cartItems.some((item) => {
+    const product = productMap.get(item.productId);
+    return Boolean(product?.hasSizeOptions && (!item.size?.trim() || !item.sizeOption?.trim()));
+  });
 
   for (const item of cartItems) {
     const line = resolveCheckoutLine(item, productMap.get(item.productId));
@@ -246,7 +250,7 @@ export async function buildCheckoutPreview(
   return {
     lines,
     subtotal,
-    isValid: lines.length === cartItems.length && lines.length > 0,
+    isValid: lines.length === cartItems.length && lines.length > 0 && !hasMissingSize,
     hasUnavailableItems: lines.length !== cartItems.length,
     hasMissingSize,
   };

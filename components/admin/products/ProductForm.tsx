@@ -307,15 +307,6 @@ export function ProductForm({
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex items-center gap-2 text-sm">
             <input
-              checked={mode === "create" || values.hasSizeOptions}
-              disabled={mode === "create" || Boolean(initialValues?.hasSizeOptions)}
-              onChange={(e) => updateField("hasSizeOptions", e.target.checked)}
-              type="checkbox"
-            />
-            Размеры товара
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
               checked={values.hasColorOptions}
               onChange={(e) => updateField("hasColorOptions", e.target.checked)}
               type="checkbox"

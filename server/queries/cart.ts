@@ -18,6 +18,7 @@ export const cartProductSelect = {
   hasColorOptions: true,
   allowCustomSize: true,
   sizeUnit: true,
+  sizeOptions: { orderBy: { sortOrder: "asc" }, select: { label: true, isAvailable: true, isStandard: true, isCustom: true, sortOrder: true } },
   category: {
     select: {
       name: true,
@@ -41,15 +42,13 @@ export const cartProductSelect = {
     },
   },
   variants: {
-    where: {
-      isActive: true,
-    },
     orderBy: {
       sortOrder: "asc",
     },
     select: {
       id: true,
       name: true,
+      optionLabel: true,
       price: true,
       stock: true,
       size: true,

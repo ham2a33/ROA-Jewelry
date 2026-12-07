@@ -18,6 +18,7 @@ export type ProductPageImage = {
 export type ProductPageVariant = {
   id: string;
   name: string;
+  optionLabel: string | null;
   sku: string;
   price: string | null;
   stock: number;
@@ -49,6 +50,8 @@ export type ProductSizeGuideRow = {
   measurement: string;
 };
 
+export type ProductSizeOption = { id: string; label: string; isAvailable: boolean; isStandard: boolean; isCustom: boolean; sortOrder: number };
+
 export type ProductPageData = {
   id: string;
   name: string;
@@ -77,6 +80,7 @@ export type ProductPageData = {
   sizeGuide: ProductSizeGuideRow[];
   allowCustomSize: boolean;
   isStandardSize: boolean;
+  sizeOptions: ProductSizeOption[];
   category: ProductPageCategory;
   images: ProductPageImage[];
   variants: ProductPageVariant[];

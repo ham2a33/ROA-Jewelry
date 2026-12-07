@@ -51,7 +51,7 @@ export async function updateProduct(input: unknown): Promise<ActionResult> {
   const user = await requirePermission("products.manage");
   assertPermission(user, "products.manage");
 
-  const schema = productInputSchema.extend({
+  const schema = productInputSchema.omit({ hasSizeOptions: true }).extend({
     id: z.string().min(1),
   });
   const parsed = schema.safeParse(input);
@@ -64,7 +64,7 @@ export async function updateProduct(input: unknown): Promise<ActionResult> {
   try {
     const currentProduct = await prisma.product.findUnique({
       where: { id },
-      select: { hasSizeOptions: true },
+      select: { id: true },
     });
     if (!currentProduct) {
       return { success: false, message: "Товар не найден." };
@@ -73,7 +73,6 @@ export async function updateProduct(input: unknown): Promise<ActionResult> {
       where: { id },
       data: {
         ...data,
-        hasSizeOptions: currentProduct.hasSizeOptions || data.hasSizeOptions,
         compareAtPrice: data.compareAtPrice ?? null,
         weightGrams: data.weightGrams ?? null,
       },
@@ -87,9 +86,11 @@ export async function updateProduct(input: unknown): Promise<ActionResult> {
 
 const productOptionsSchema = z.object({
   productId: z.string().min(1),
+  hasSizeOptions: z.boolean(),
   sizeSystem: z.string().nullable(), sizeSystemLabel: z.string().nullable(), sizeUnit: z.string().nullable(),
   sizeInstructions: z.string().nullable(), sizeGuide: z.array(z.object({ size: z.string(), equivalent: z.string(), measurement: z.string() })),
   allowCustomSize: z.boolean(), isStandardSize: z.boolean(),
+  sizeOptions: z.array(z.object({ label: z.string().trim().min(1), isAvailable: z.boolean(), isStandard: z.boolean(), isCustom: z.boolean(), sortOrder: z.number().int() })),
   attributes: z.record(z.string(), z.string()),
   characteristics: z.array(z.object({ id: z.string().optional(), key: z.string().regex(/^[a-z0-9_-]+$/), name: z.string().min(1), type: z.enum(["TEXT", "NUMBER", "SELECT", "SWATCH", "BOOLEAN"]), unit: z.string().nullable(), options: z.array(z.string()), isVariant: z.boolean(), isRequired: z.boolean(), sortOrder: z.number().int() })),
 });
@@ -99,17 +100,23 @@ export async function saveProductOptions(input: unknown): Promise<ActionResult> 
   assertPermission(user, "products.manage");
   const parsed = productOptionsSchema.safeParse(input);
   if (!parsed.success) return { success: false, message: "Проверьте характеристики и размерную систему." };
-  const { productId, characteristics, ...settings } = parsed.data;
+  const { productId, characteristics, sizeOptions, ...settings } = parsed.data;
   try {
-    const current = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true, variants: { select: { id: true, size: true } } } });
+    const current = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true } });
     if (!current) return { success: false, message: "Товар не найден." };
-    if (settings.isStandardSize && current.variants.some((variant) => variant.size && variant.size !== "Стандартный размер")) {
-      return { success: false, message: "Перед включением стандартного размера измените размеры существующих вариантов." };
-    }
+    if (new Set(sizeOptions.map((item) => item.label)).size !== sizeOptions.length) return { success: false, message: "Размеры должны иметь уникальные значения." };
+    if (sizeOptions.filter((item) => item.isStandard).length > 1 || sizeOptions.filter((item) => item.isCustom).length > 1) return { success: false, message: "Укажите не более одного стандартного и индивидуального размера." };
+    if (sizeOptions.some((item) => item.isStandard && item.label !== "Стандартный размер") || sizeOptions.some((item) => item.isCustom && item.label !== "Индивидуальный размер")) return { success: false, message: "Проверьте специальные значения размеров." };
+    if (sizeOptions.some((item) => (item.label === "Стандартный размер" && !item.isStandard) || (item.label === "Индивидуальный размер" && !item.isCustom))) return { success: false, message: "Специальные размеры включаются отдельными настройками." };
+    if (settings.allowCustomSize !== sizeOptions.some((item) => item.isCustom)) return { success: false, message: "Настройка индивидуального размера не совпадает со списком размеров." };
+    if (settings.isStandardSize !== sizeOptions.some((item) => item.isStandard)) return { success: false, message: "Настройка стандартного размера не совпадает со списком размеров." };
+    if (settings.hasSizeOptions && !sizeOptions.some((item) => item.isAvailable)) return { success: false, message: "Добавьте хотя бы один доступный размер." };
     const keys = characteristics.map((item) => item.key);
     if (new Set(keys).size !== keys.length) return { success: false, message: "Ключи характеристик должны быть уникальными." };
     await prisma.$transaction(async (tx) => {
-      await tx.product.update({ where: { id: productId }, data: { ...settings, sizeGuide: settings.sizeGuide } });
+      await tx.product.update({ where: { id: productId }, data: settings });
+      await tx.productSizeOption.deleteMany({ where: { productId } });
+      if (sizeOptions.length) await tx.productSizeOption.createMany({ data: sizeOptions.map((item, index) => ({ ...item, productId, sortOrder: index })) });
       const retained = characteristics.flatMap((item) => item.id ? [item.id] : []);
       await tx.productCharacteristic.deleteMany({ where: { productId, ...(retained.length ? { id: { notIn: retained } } : {}) } });
       for (const [index, item] of characteristics.entries()) {
@@ -254,7 +261,7 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
 
   const product = await prisma.product.findUnique({
     where: { id: parsed.data.productId },
-    select: { slug: true, hasSizeOptions: true, hasColorOptions: true, isStandardSize: true, characteristics: { select: { key: true, name: true, unit: true, isVariant: true, isRequired: true, type: true, options: true } } },
+    select: { slug: true, hasColorOptions: true, characteristics: { select: { key: true, name: true, unit: true, isVariant: true, isRequired: true, type: true, options: true } } },
   });
   if (!product) {
     return { success: false, message: "Товар не найден." };
@@ -271,13 +278,10 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
     }
   }
 
-  const size = product.isStandardSize ? "Стандартный размер" : data.size?.trim() || null;
   let colorName = data.colorName?.trim() || null;
   const colorHex = data.colorHex?.trim().toUpperCase() || null;
+  const optionLabel = data.optionLabel?.trim() || data.name.trim();
 
-  if (product.hasSizeOptions && !size) {
-    return { success: false, message: "Для этого товара укажите размер варианта." };
-  }
   if (product.hasColorOptions && (!colorName || !colorHex)) {
     return {
       success: false,
@@ -295,13 +299,13 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
     if (value && options.length > 0 && !options.includes(value)) return { success: false, message: `Недопустимое значение «${characteristic.key}».` };
   }
 
-  if (product.hasSizeOptions || product.hasColorOptions || product.characteristics.some((item) => item.isVariant)) {
+  if (product.hasColorOptions || product.characteristics.some((item) => item.isVariant)) {
     const existingVariants = await prisma.productVariant.findMany({
       where: {
         productId,
         ...(id ? { id: { not: id } } : {}),
       },
-      select: { id: true, size: true, colorName: true, colorHex: true, attributes: true },
+      select: { id: true, name: true, optionLabel: true, size: true, colorName: true, colorHex: true, attributes: true },
     });
     const existingColor = product.hasColorOptions
       ? existingVariants.find(
@@ -315,7 +319,7 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
     const duplicate = existingVariants.some(
       (variant) => {
         const oldAttributes = variant.attributes && typeof variant.attributes === "object" && !Array.isArray(variant.attributes) ? variant.attributes as Record<string, unknown> : {};
-        return (!product.hasSizeOptions || variant.size === size) &&
+        return (variant.optionLabel ?? variant.name).toLocaleLowerCase() === optionLabel.toLocaleLowerCase() &&
           (!product.hasColorOptions || variant.colorName?.toLocaleLowerCase() === colorName?.toLocaleLowerCase()) &&
           product.characteristics.filter((item) => item.isVariant).every((item) => (oldAttributes[item.key] ?? "") === (data.attributes?.[item.key] ?? ""));
       },
@@ -338,16 +342,7 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
     }
   }
 
-  const name =
-    product.hasSizeOptions || product.hasColorOptions || product.characteristics.some((item) => item.isVariant)
-      ? [
-          product.hasSizeOptions ? `Размер: ${size}` : null,
-          product.hasColorOptions ? `Цвет: ${colorName}` : null,
-          ...product.characteristics.filter((item) => item.isVariant).flatMap((item) => data.attributes?.[item.key] ? [`${item.name}: ${data.attributes[item.key]}${item.unit ? ` ${item.unit}` : ""}`] : []),
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : data.name;
+  const name = data.name.trim() || optionLabel || "Вариант";
 
   if (id) {
     await prisma.productVariant.update({
@@ -355,7 +350,7 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
       data: {
         ...data,
         name,
-        size,
+        optionLabel,
         colorName,
         colorHex,
         price: data.price ?? null,
@@ -368,7 +363,7 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
         productId,
         ...data,
         name,
-        size,
+        optionLabel,
         colorName,
         colorHex,
         price: data.price ?? null,

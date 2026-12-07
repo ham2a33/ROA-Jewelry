@@ -24,8 +24,8 @@ type AddToCartInput = {
   productId: string;
   quantity: number;
   variantId?: string | null;
-  size: string;
-  sizeOption: string;
+  size?: string | null;
+  sizeOption?: string | null;
 };
 
 type CartContextValue = {
@@ -55,7 +55,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const addToCart = useCallback(({ productId, quantity, variantId, size, sizeOption }: AddToCartInput) => {
-    if (quantity < 1 || !size.trim() || !sizeOption.trim() || !variantId) {
+    if (quantity < 1) {
       return;
     }
 
@@ -63,8 +63,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       productId,
       quantity,
       variantId: variantId ?? null,
-      size: size.trim(),
-      sizeOption: sizeOption.trim(),
+      size: size?.trim() || null,
+      sizeOption: sizeOption?.trim() || null,
     });
   }, []);
 

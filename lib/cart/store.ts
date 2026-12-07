@@ -95,7 +95,7 @@ function updateCartItems(nextItems: CartItem[]): void {
 }
 
 export function addCartItem(input: CartItem): void {
-  if (!input.variantId || !input.size?.trim()) return;
+  if (input.quantity < 1) return;
   const items = getCartSnapshot();
   const variantKey = input.variantId ?? null;
   const existingIndex = items.findIndex(

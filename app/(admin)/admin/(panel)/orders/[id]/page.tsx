@@ -130,7 +130,7 @@ export default async function AdminOrderDetailPage({ params }: PageProps) {
                       : `Вариант: ${item.variantName}`}
                   </p>
                 ) : null}
-                {item.size && !item.variantName?.includes("Размер:") ? (
+                {item.size ? (
                   <p className="text-sm text-neutral-500">Размер: {item.size}</p>
                 ) : null}
                 {item.sizeOption === "Индивидуальный размер" ? <p className="text-sm text-neutral-500">Тип размера: Индивидуальный размер</p> : null}

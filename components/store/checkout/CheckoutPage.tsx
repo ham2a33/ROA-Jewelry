@@ -204,7 +204,7 @@ export function CheckoutPage({
         <div className="mb-8 border-b border-border/50 pb-6">
           <p className="text-sm text-foreground">
             {preview?.hasMissingSize
-              ? "Пожалуйста, выберите размер товара."
+              ? "Пожалуйста, выберите размер"
               : "Некоторые товары требуют обновления."}
           </p>
           <StoreButton

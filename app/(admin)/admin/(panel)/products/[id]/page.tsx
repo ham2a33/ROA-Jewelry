@@ -79,18 +79,17 @@ export default async function AdminProductEditPage({ params }: PageProps) {
         />
       </div>
       <div className="mt-6">
-        <ProductOptionsSection productId={product.id} sizeSystem={product.sizeSystem} sizeSystemLabel={product.sizeSystemLabel} sizeUnit={product.sizeUnit} sizeInstructions={product.sizeInstructions} sizeGuide={Array.isArray(product.sizeGuide) ? product.sizeGuide as { size: string; equivalent: string; measurement: string }[] : []} allowCustomSize={product.allowCustomSize} isStandardSize={product.isStandardSize} attributes={product.attributes && typeof product.attributes === "object" && !Array.isArray(product.attributes) ? product.attributes as Record<string, string> : {}} characteristics={product.characteristics} />
+        <ProductOptionsSection productId={product.id} hasSizeOptions={product.hasSizeOptions} sizeOptions={product.sizeOptions} sizeSystem={product.sizeSystem} sizeSystemLabel={product.sizeSystemLabel} sizeUnit={product.sizeUnit} sizeInstructions={product.sizeInstructions} sizeGuide={Array.isArray(product.sizeGuide) ? product.sizeGuide as { size: string; equivalent: string; measurement: string }[] : []} allowCustomSize={product.allowCustomSize} isStandardSize={product.isStandardSize} attributes={product.attributes && typeof product.attributes === "object" && !Array.isArray(product.attributes) ? product.attributes as Record<string, string> : {}} characteristics={product.characteristics} />
       </div>
       <div className="mt-6">
         <ProductVariantsSection
           productId={product.id}
-          hasSizeOptions={product.hasSizeOptions}
           hasColorOptions={product.hasColorOptions}
-          isStandardSize={product.isStandardSize}
           variantAttributes={product.characteristics.filter((item) => item.isVariant).map((item) => ({ key: item.key, name: item.name, unit: item.unit, options: Array.isArray(item.options) ? item.options.filter((value): value is string => typeof value === "string") : [] }))}
           variants={product.variants.map((variant) => ({
             id: variant.id,
             name: variant.name,
+            optionLabel: variant.optionLabel ?? variant.name,
             sku: variant.sku,
             price: variant.price ? String(variant.price) : "",
             stock: variant.stock,

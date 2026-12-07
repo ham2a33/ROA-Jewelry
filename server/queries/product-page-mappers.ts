@@ -30,6 +30,7 @@ type ProductImageRecord = {
 type ProductVariantRecord = {
   id: string;
   name: string;
+  optionLabel: string | null;
   sku: string;
   price: { toString(): string } | null;
   stock: number;
@@ -95,6 +96,7 @@ function mapVariant(variant: ProductVariantRecord): ProductPageVariant {
   return {
     id: variant.id,
     name: variant.name,
+    optionLabel: variant.optionLabel,
     sku: variant.sku,
     price: variant.price?.toString() ?? null,
     stock: variant.stock,
@@ -136,6 +138,7 @@ export function mapProductPage(product: {
   sizeGuide: unknown;
   allowCustomSize: boolean;
   isStandardSize: boolean;
+  sizeOptions: Array<{ id: string; label: string; isAvailable: boolean; isStandard: boolean; isCustom: boolean; sortOrder: number }>;
   characteristics: Array<{
     id: string;
     key: string;
@@ -186,6 +189,7 @@ export function mapProductPage(product: {
     sizeGuide: toSizeGuide(product.sizeGuide),
     allowCustomSize: product.allowCustomSize,
     isStandardSize: product.isStandardSize,
+    sizeOptions: product.sizeOptions.sort((a, b) => a.sortOrder - b.sortOrder),
     category: {
       id: product.category.id,
       name: product.category.name,

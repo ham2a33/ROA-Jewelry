@@ -99,7 +99,10 @@ function buildWhereClause(
 
   if (params.stock === "in") {
     where.AND = [
-      { variants: { some: { isActive: true, stock: { gt: 0 }, size: { not: null } } } },
+      { OR: [
+        { variants: { some: { isActive: true, stock: { gt: 0 } } } },
+        { variants: { none: {} }, stock: { gt: 0 } },
+      ] },
       {
         OR: [
           { hasColorOptions: false },
@@ -108,7 +111,6 @@ function buildWhereClause(
               some: {
                 isActive: true,
                 stock: { gt: 0 },
-                size: { not: null },
                 colorName: { not: null },
                 colorHex: { not: null },
               },

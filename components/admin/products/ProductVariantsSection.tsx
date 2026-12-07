@@ -17,6 +17,7 @@ import type { ProductGalleryImage } from "@/types/admin-media";
 type VariantRow = {
   id?: string;
   name: string;
+  optionLabel: string;
   sku: string;
   price: string;
   stock: number;
@@ -32,9 +33,7 @@ type VariantAttribute = { key: string; name: string; unit: string | null; option
 
 type ProductVariantsSectionProps = {
   productId: string;
-  hasSizeOptions: boolean;
   hasColorOptions: boolean;
-  isStandardSize?: boolean;
   variants: VariantRow[];
   variantAttributes?: VariantAttribute[];
 };
@@ -42,6 +41,7 @@ type ProductVariantsSectionProps = {
 function emptyVariant(): VariantRow {
   return {
     name: "",
+    optionLabel: "",
     sku: "",
     price: "",
     stock: 0,
@@ -55,28 +55,13 @@ function emptyVariant(): VariantRow {
   };
 }
 
-function makeVariantName(
-  variant: VariantRow,
-  hasSizeOptions: boolean,
-  hasColorOptions: boolean,
-) {
-  if (!hasSizeOptions && !hasColorOptions) {
-    return variant.name.trim();
-  }
-
-  return [
-    hasSizeOptions ? `Размер: ${variant.size.trim()}` : null,
-    hasColorOptions ? `Цвет: ${variant.colorName.trim()}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+function makeVariantName(variant: VariantRow) {
+  return variant.optionLabel.trim() || variant.name.trim();
 }
 
 export function ProductVariantsSection({
   productId,
-  hasSizeOptions,
   hasColorOptions,
-  isStandardSize = false,
   variants: initialVariants,
   variantAttributes = [],
 }: ProductVariantsSectionProps) {
@@ -85,7 +70,6 @@ export function ProductVariantsSection({
   const [draft, setDraft] = useState<VariantRow>(emptyVariant);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const isStructured = hasSizeOptions || hasColorOptions;
 
   function updateVariant(index: number, patch: Partial<VariantRow>) {
     setVariants((current) =>
@@ -101,10 +85,11 @@ export function ProductVariantsSection({
       const actionResult = await runClientAction(() =>
         upsertProductVariant({
           ...variant,
-          name: makeVariantName(variant, hasSizeOptions, hasColorOptions),
+          name: makeVariantName(variant),
+          optionLabel: makeVariantName(variant),
           productId,
           price: variant.price || null,
-          size: hasSizeOptions ? (isStandardSize ? "Стандартный размер" : variant.size.trim()) : null,
+          size: variant.id ? variant.size : null,
           colorName: hasColorOptions ? variant.colorName.trim() : null,
           colorHex: hasColorOptions ? variant.colorHex.trim() : null,
           imageId: variant.image?.id ?? null,
@@ -167,18 +152,15 @@ export function ProductVariantsSection({
     return (
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
         {variantAttributes.map((attribute) => <label key={attribute.key} className="text-xs text-neutral-600">{attribute.name}{attribute.options.length ? <select value={variant.attributes[attribute.key] ?? ""} onChange={(event) => update({ attributes: { ...variant.attributes, [attribute.key]: event.target.value } })} className="mt-1 h-9 w-full rounded border px-2 text-sm"> <option value="">Выберите</option>{attribute.options.map((option) => <option key={option}>{option}</option>)}</select> : <input value={variant.attributes[attribute.key] ?? ""} onChange={(event) => update({ attributes: { ...variant.attributes, [attribute.key]: event.target.value } })} className="mt-1 h-9 w-full rounded border px-2 text-sm" />}</label>)}
-        {hasSizeOptions ? (
-          <label className="text-xs text-neutral-600">
-            Размер
-            <input
-              value={isStandardSize ? "Стандартный размер" : variant.size}
-              readOnly={isStandardSize}
-              onChange={(event) => update({ size: event.target.value })}
-              placeholder="Например, 18"
-              className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
-            />
-          </label>
-        ) : null}
+        <label className="text-xs text-neutral-600">
+          Название варианта
+          <input
+            value={variant.optionLabel}
+            onChange={(event) => update({ optionLabel: event.target.value, name: event.target.value })}
+            placeholder="Например, Кольцо Ambra 3 ct"
+            className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
+          />
+        </label>
         {hasColorOptions ? (
           <>
             <label className="text-xs text-neutral-600">
@@ -209,17 +191,6 @@ export function ProductVariantsSection({
               </div>
             </label>
           </>
-        ) : null}
-        {!isStructured ? (
-          <label className="text-xs text-neutral-600">
-            Вариант
-            <input
-              value={variant.name}
-              onChange={(event) => update({ name: event.target.value })}
-              placeholder="Например, 18 или серебро"
-              className="mt-1 h-9 w-full rounded-md border border-neutral-200 px-3 text-sm text-neutral-900"
-            />
-          </label>
         ) : null}
         <label className="text-xs text-neutral-600">
           SKU
@@ -294,12 +265,10 @@ export function ProductVariantsSection({
   }
 
   return (
-    <AdminCard title={isStructured ? "Размеры, цвета и наличие" : "Варианты товара"}>
+    <AdminCard title="Варианты товара">
       <div className="space-y-5">
         <p className="text-sm text-neutral-600">
-          {hasSizeOptions
-            ? "Добавьте отдельный вариант для каждого доступного размера. Для одноразмерного украшения укажите «Стандартный размер». При выборе цвета задайте варианты для каждой комбинации размера и цвета."
-            : "Чтобы товар можно было купить, включите «Размеры товара» в основных данных и добавьте здесь размер для каждого варианта. Существующие варианты можно дополнить, не создавая отдельную систему размеров."}
+          Добавьте подписи вариантов, выберите цвет и другие характеристики варианта. Размеры настраиваются отдельно в блоке «Размеры товара».
         </p>
 
         {variants.map((variant, index) => (
@@ -312,7 +281,7 @@ export function ProductVariantsSection({
               <ProductVariantImagesSection
                 images={variant.images}
                 variantId={variant.id}
-                variantName={variant.name}
+                variantName={variant.optionLabel || variant.name}
               />
             ) : null}
             {variant.id ? (
@@ -330,7 +299,7 @@ export function ProductVariantsSection({
 
         <div className="rounded-md border border-dashed border-neutral-300 p-4">
           <h3 className="mb-3 text-sm font-medium text-neutral-800">
-            {isStructured ? "Новая комбинация" : "Новый вариант"}
+            Новый вариант
           </h3>
           {renderVariantEditor(draft)}
         </div>

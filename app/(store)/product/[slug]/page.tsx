@@ -63,14 +63,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
     sku: product.sku,
     price: product.price,
     imageUrls: product.images.map((image) => image.media.url),
-    inStock:
-          product.variants.some(
+    inStock: product.variants.length > 0
+      ? product.variants.some(
             (variant) =>
               variant.isActive &&
               variant.stock > 0 &&
-              Boolean(variant.size) &&
               (!product.hasColorOptions || Boolean(variant.colorName && variant.colorHex)),
-          ),
+          )
+      : product.stock > 0,
   });
 
   return (

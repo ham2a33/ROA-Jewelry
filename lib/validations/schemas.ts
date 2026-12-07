@@ -87,6 +87,7 @@ export const productImageInputSchema = z.object({
 
 export const productVariantInputSchema = z.object({
   name: z.string().min(1),
+  optionLabel: z.string().trim().max(120).optional().nullable(),
   sku: z.string().min(1),
   price: moneySchema.optional().nullable(),
   stock: z.number().int().min(0).default(0),

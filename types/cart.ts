@@ -14,6 +14,7 @@ export const CART_STORAGE_KEY = "roa-cart";
 export type CartProductVariant = {
   id: string;
   name: string;
+  optionLabel: string | null;
   size: string | null;
   colorName: string | null;
   colorHex: string | null;
@@ -32,17 +33,21 @@ export type CartProductCharacteristic = {
 
 export function hasMatchingSelectedSize(
   item: Pick<CartItem, "size" | "sizeOption">,
-  variant: Pick<CartProductVariant, "size"> | null | undefined,
+  sizeOptions: Array<{ label: string; isAvailable: boolean; isCustom: boolean }>,
+  required: boolean,
   allowCustomSize = false,
 ): boolean {
+  if (!required) return true;
   const selectedSize = item.size?.trim();
-  const selectedOption = item.sizeOption?.trim() || selectedSize;
-  if (selectedOption === "Индивидуальный размер") {
+  const selectedOption = item.sizeOption?.trim();
+  const option = sizeOptions.find((entry) => entry.label === selectedOption && entry.isAvailable);
+  if (!selectedSize || !option) return false;
+  if (option.isCustom) {
     const measurement = Number(selectedSize?.replace(",", "."));
-    return Boolean(allowCustomSize && variant?.size?.trim() === selectedOption &&
+    return Boolean(allowCustomSize &&
       Number.isFinite(measurement) && measurement > 0 && measurement <= 500);
   }
-  return Boolean(selectedSize && variant?.size?.trim() === selectedOption && selectedSize === selectedOption);
+  return selectedSize === selectedOption;
 }
 
 export type CartProductData = {
@@ -58,6 +63,7 @@ export type CartProductData = {
   hasColorOptions: boolean;
   allowCustomSize: boolean;
   sizeUnit: string | null;
+  sizeOptions: Array<{ label: string; isAvailable: boolean; isStandard: boolean; isCustom: boolean; sortOrder: number }>;
   characteristics: CartProductCharacteristic[];
   image: MediaRef | null;
   categoryName: string;
@@ -118,8 +124,8 @@ export function resolveCartLine(
     };
   }
 
-  const selectedSize = item.size?.trim();
-  if (!selectedSize) {
+  const selectedSize = item.size?.trim() ?? null;
+  if (product.hasSizeOptions && !selectedSize) {
     return {
       key: getCartLineKey(item),
       cartItem: item,
@@ -132,7 +138,7 @@ export function resolveCartLine(
     };
   }
 
-  if (!hasMatchingSelectedSize(item, variant, product.allowCustomSize)) {
+  if (!hasMatchingSelectedSize(item, product.sizeOptions, product.hasSizeOptions, product.allowCustomSize)) {
     return {
       key: getCartLineKey(item),
       cartItem: item,
@@ -145,7 +151,7 @@ export function resolveCartLine(
     };
   }
 
-  if ((product.hasSizeOptions || product.hasColorOptions) && !variant) {
+  if (product.variants.length > 0 && !variant) {
     return {
       key: getCartLineKey(item),
       cartItem: item,
@@ -159,7 +165,6 @@ export function resolveCartLine(
   }
 
   if (
-    !variant?.size ||
     (product.hasColorOptions && (!variant?.colorName || !variant.colorHex))
   ) {
     return {
@@ -183,7 +188,7 @@ export function resolveCartLine(
     product,
     variantName: variant
       ? [
-          item.size ? `Размер: ${item.size}${variant.size === "Индивидуальный размер" && product.sizeUnit ? ` ${product.sizeUnit}` : ""}` : null,
+          variant.optionLabel ?? variant.name,
           variant.colorName ? `Цвет: ${variant.colorName}` : null,
           ...product.characteristics.filter((characteristic) => characteristic.isVariant).flatMap((characteristic) => {
             const value = variant.attributes[characteristic.key];
