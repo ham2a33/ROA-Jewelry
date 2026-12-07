@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -15,6 +15,7 @@ import { AdminCard } from "@/components/admin/ui/AdminPageHeader";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { MediaUploadButton } from "@/components/admin/media/MediaUploadButton";
 import type { AdminMediaItem, ProductGalleryImage } from "@/types/admin-media";
+import { MEDIA_UPLOAD_ACCEPT, uploadAdminMediaFile } from "@/components/admin/media/upload-admin-media-file";
 
 type MediaGalleryPickerProps = {
   images: ProductGalleryImage[];
@@ -24,6 +25,7 @@ type MediaGalleryPickerProps = {
   saveMessage?: string | null;
   title?: string;
   showPrimarySection?: boolean;
+  allowMultipleUploads?: boolean;
 };
 
 function normalizePrimary(images: ProductGalleryImage[]): ProductGalleryImage[] {
@@ -70,11 +72,13 @@ export function MediaGalleryPicker({
   saveMessage,
   title = "Фотографии товара",
   showPrimarySection = true,
+  allowMultipleUploads = false,
 }: MediaGalleryPickerProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const multiInputRef = useRef<HTMLInputElement>(null);
 
   const primaryImage = useMemo(
     () => images.find((image) => image.isPrimary) ?? images[0] ?? null,
@@ -109,6 +113,24 @@ export function MediaGalleryPicker({
       ...images,
       toGalleryImage(item, images.length === 0, images.length),
     ]);
+  }
+
+  function handleMultipleUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    startTransition(async () => {
+      const results = await Promise.all(files.map(uploadAdminMediaFile));
+      const uploaded = results.flatMap((result) => result.success ? [result.item] : []);
+      if (uploaded.length) {
+        const additions = uploaded.map((item, index) => toGalleryImage(
+          item, images.length === 0 && index === 0, images.length + index,
+        ));
+        updateImages([...images, ...additions]);
+      }
+      const failed = results.find((result) => !result.success);
+      if (failed && !failed.success) setUploadError(failed.message);
+    });
   }
 
   function handleAddPrimary(item: AdminMediaItem) {
@@ -308,6 +330,14 @@ export function MediaGalleryPicker({
               >
                 Выбрать из Media
               </AdminButton>
+              {allowMultipleUploads ? (
+                <>
+                  <AdminButton disabled={isPending} onClick={() => multiInputRef.current?.click()} size="sm" type="button" variant="secondary">
+                    {isPending ? "Загрузка..." : "Загрузить несколько"}
+                  </AdminButton>
+                  <input ref={multiInputRef} accept={MEDIA_UPLOAD_ACCEPT} className="hidden" multiple onChange={handleMultipleUpload} type="file" />
+                </>
+              ) : null}
             </div>
           </div>
         </div>

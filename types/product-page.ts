@@ -25,6 +25,7 @@ export type ProductPageVariant = {
   colorName: string | null;
   colorHex: string | null;
   image: MediaRef | null;
+  images: ProductPageImage[];
   isActive: boolean;
   sortOrder: number;
 };

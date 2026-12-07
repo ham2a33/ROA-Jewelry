@@ -93,6 +93,7 @@ model Media {
   categories               Category[]            @relation("CategoryImage")
   productImages            ProductImage[]
   variantImages            ProductVariant[]      @relation("VariantImage")
+  productVariantImages     ProductVariantImage[]
   reviewImages             ReviewImage[]
   banners                  Banner[]              @relation("BannerImage")
   bannersMobile            Banner[]              @relation("BannerMobileImage")
@@ -209,6 +210,7 @@ model ProductVariant {
   colorHex   String?
   imageId    String?
   image      Media?   @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  images     ProductVariantImage[]
   attributes Json?
   isActive   Boolean  @default(true)
   sortOrder  Int      @default(0)
@@ -221,6 +223,24 @@ model ProductVariant {
   @@index([productId, isActive])
   @@index([imageId])
   @@map("product_variants")
+}
+
+model ProductVariantImage {
+  id        String         @id @default(cuid())
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     Media          @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  alt       String?
+  isPrimary Boolean        @default(false)
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([variantId, mediaId])
+  @@index([variantId, sortOrder])
+  @@index([mediaId])
+  @@map("product_variant_images")
 }
 
 model Customer {

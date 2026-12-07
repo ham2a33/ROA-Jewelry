@@ -7,13 +7,12 @@ import {
   ProductGallerySlot,
 } from "@/components/store/product/ProductGalleryMedia";
 import { cn } from "@/lib/utils/cn";
-import type { MediaRef } from "@/lib/media/types";
 import type { ProductPageImage } from "@/types/product-page";
 
 type ProductGalleryProps = {
   images: ProductPageImage[];
   productName: string;
-  variantImage?: MediaRef | null;
+  variantImages?: ProductPageImage[] | null;
 };
 
 const mainSlotClassName =
@@ -29,34 +28,27 @@ function resolveImageAlt(image: ProductPageImage, fallback: string): string {
 export function ProductGallery({
   images,
   productName,
-  variantImage = null,
+  variantImages = null,
 }: ProductGalleryProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeImageId, setActiveImageId] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const dialogTitleId = useId();
 
-  const activeImage = variantImage
-    ? {
-        id: "selected-variant-image",
-        alt: variantImage.alt,
-        isPrimary: true,
-        sortOrder: -1,
-        media: variantImage,
-      }
-    : (images[activeIndex] ?? null);
-  const hasMultiple = images.length > 1;
+  const displayedImages = variantImages?.length ? variantImages : images;
+  const selectedIndex = displayedImages.findIndex((image) => image.id === activeImageId);
+  const activeIndex = selectedIndex >= 0 ? selectedIndex : 0;
+  const activeImage = displayedImages[activeIndex] ?? null;
+  const hasMultiple = displayedImages.length > 1;
 
   const showPrevious = useCallback(() => {
-    setActiveIndex((current) =>
-      current === 0 ? images.length - 1 : current - 1,
-    );
-  }, [images.length]);
+    const target = activeIndex === 0 ? displayedImages.length - 1 : activeIndex - 1;
+    setActiveImageId(displayedImages[target]?.id ?? null);
+  }, [activeIndex, displayedImages]);
 
   const showNext = useCallback(() => {
-    setActiveIndex((current) =>
-      current === images.length - 1 ? 0 : current + 1,
-    );
-  }, [images.length]);
+    const target = activeIndex === displayedImages.length - 1 ? 0 : activeIndex + 1;
+    setActiveImageId(displayedImages[target]?.id ?? null);
+  }, [activeIndex, displayedImages]);
 
   useEffect(() => {
     if (!lightboxOpen) {
@@ -117,7 +109,7 @@ export function ProductGallery({
             className="order-2 flex gap-2 overflow-x-auto pb-1 lg:order-1 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0"
             role="tablist"
           >
-            {images.map((image, index) => {
+            {displayedImages.map((image, index) => {
               const isActive = index === activeIndex;
 
               return (
@@ -129,7 +121,7 @@ export function ProductGallery({
                     isActive ? "opacity-100" : "opacity-70 hover:opacity-100",
                   )}
                   key={image.id}
-                  onClick={() => setActiveIndex(index)}
+                  onClick={() => setActiveImageId(image.id)}
                   role="tab"
                   type="button"
                 >

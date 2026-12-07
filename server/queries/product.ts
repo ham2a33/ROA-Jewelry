@@ -70,6 +70,16 @@ export const productPageSelect = {
       image: {
         select: mediaSelect,
       },
+      images: {
+        orderBy: { sortOrder: "asc" },
+        select: {
+          id: true,
+          alt: true,
+          isPrimary: true,
+          sortOrder: true,
+          media: { select: mediaSelect },
+        },
+      },
     },
   },
 } as const;

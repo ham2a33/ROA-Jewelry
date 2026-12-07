@@ -79,6 +79,7 @@ export async function getMediaUsage(mediaId: string): Promise<MediaUsage> {
     siteSettings,
     banners,
     variants,
+    variantGalleryImages,
   ] = await Promise.all([
     prisma.productImage.findMany({
       where: { mediaId },
@@ -124,6 +125,10 @@ export async function getMediaUsage(mediaId: string): Promise<MediaUsage> {
       where: { imageId: mediaId },
       include: { product: { select: { name: true } } },
     }),
+    prisma.productVariantImage.findMany({
+      where: { mediaId },
+      include: { variant: { include: { product: { select: { name: true } } } } },
+    }),
   ]);
 
   return {
@@ -138,9 +143,10 @@ export async function getMediaUsage(mediaId: string): Promise<MediaUsage> {
     reviews: reviewImages.map((item) => item.review.authorName),
     siteSettings: siteSettings.length > 0 ? ["Настройки сайта"] : [],
     banners: banners.map((item) => item.title ?? "Баннер"),
-    variants: variants.map(
-      (item) => `${item.product.name} (вариант)`,
-    ),
+    variants: [
+      ...variants.map((item) => `${item.product.name} (вариант)`),
+      ...variantGalleryImages.map((item) => `${item.variant.product.name} (галерея варианта)`),
+    ],
   };
 }
 

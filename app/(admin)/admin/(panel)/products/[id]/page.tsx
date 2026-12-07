@@ -103,6 +103,14 @@ export default async function AdminProductEditPage({ params }: PageProps) {
                   alt: variant.image.alt,
                 }
               : null,
+            images: variant.images.map((image) => ({
+              mediaId: image.mediaId,
+              url: image.media.url,
+              filename: image.media.originalName,
+              alt: image.alt ?? undefined,
+              isPrimary: image.isPrimary,
+              sortOrder: image.sortOrder,
+            })),
           }))}
         />
       </div>

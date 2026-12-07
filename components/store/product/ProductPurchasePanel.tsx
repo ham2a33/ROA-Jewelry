@@ -8,15 +8,14 @@ import { ProductQuantity } from "@/components/store/product/ProductQuantity";
 import { ProductWhatsAppButton } from "@/components/store/product/ProductWhatsAppButton";
 import { StoreButton } from "@/components/ui/StoreButton";
 import { buildCategoryUrl } from "@/lib/catalog/url";
-import type { MediaRef } from "@/lib/media/types";
 import { formatPrice } from "@/lib/utils/format-price";
 import { cn } from "@/lib/utils/cn";
-import type { ProductPageData, ProductPageVariant } from "@/types/product-page";
+import type { ProductPageData, ProductPageImage, ProductPageVariant } from "@/types/product-page";
 
 type ProductPurchasePanelProps = {
   product: ProductPageData;
   badge?: "SALE" | "NEW" | "HIT" | null;
-  onSelectedVariantImageChange?: (image: MediaRef | null) => void;
+  onSelectedVariantImagesChange?: (images: ProductPageImage[] | null) => void;
 };
 
 const badgeLabels = {
@@ -68,7 +67,7 @@ function hasStockForColor(
 export function ProductPurchasePanel({
   product,
   badge,
-  onSelectedVariantImageChange,
+  onSelectedVariantImagesChange,
 }: ProductPurchasePanelProps) {
   const { addToCart } = useCart();
   const hasStructuredOptions = product.hasSizeOptions || product.hasColorOptions;
@@ -136,14 +135,30 @@ export function ProductPurchasePanel({
   const requiresVariant = hasStructuredOptions || product.variants.length > 0;
   const availableStock = selectedVariant?.stock ?? (requiresVariant ? 0 : product.stock);
   const displayPrice = selectedVariant?.price ?? product.price;
-  const variantImage =
-    selectedVariant?.image ??
-    (product.hasColorOptions && selectedColor
-      ? (product.variants.find(
-          (variant) =>
-            variant.colorName === selectedColor && variant.isActive && variant.image,
-        )?.image ?? null)
-      : null);
+  const selectedImages = useMemo(() => {
+    if (selectedVariant?.images.length) return selectedVariant.images;
+    if (selectedVariant?.image) return [{
+      id: `legacy-${selectedVariant.id}`,
+      alt: selectedVariant.image.alt,
+      isPrimary: true,
+      sortOrder: 0,
+      media: selectedVariant.image,
+    }];
+    if (product.hasColorOptions && selectedColor) {
+      const colorVariant = product.variants.find(
+        (variant) => variant.colorName === selectedColor && variant.isActive,
+      );
+      if (colorVariant?.images.length) return colorVariant.images;
+      if (colorVariant?.image) return [{
+        id: `legacy-${colorVariant.id}`,
+        alt: colorVariant.image.alt,
+        isPrimary: true,
+        sortOrder: 0,
+        media: colorVariant.image,
+      }];
+    }
+    return null;
+  }, [product.hasColorOptions, product.variants, selectedColor, selectedVariant]);
   const compareAtPrice = product.compareAtPrice;
   const hasComparePrice =
     compareAtPrice !== null && Number(compareAtPrice) > Number(displayPrice);
@@ -153,8 +168,8 @@ export function ProductPurchasePanel({
     : Math.min(Math.max(quantity, 1), availableStock);
 
   useEffect(() => {
-    onSelectedVariantImageChange?.(variantImage);
-  }, [onSelectedVariantImageChange, variantImage]);
+    onSelectedVariantImagesChange?.(selectedImages);
+  }, [onSelectedVariantImagesChange, selectedImages]);
 
   useEffect(() => {
     if (!added) {

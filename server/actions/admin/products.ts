@@ -319,6 +319,62 @@ export async function upsertProductVariant(input: unknown): Promise<ActionResult
   return { success: true };
 }
 
+const variantImagesSchema = z.object({
+  variantId: z.string().min(1),
+  images: z.array(z.object({
+    mediaId: z.string().min(1),
+    alt: z.string().optional(),
+    isPrimary: z.boolean(),
+    sortOrder: z.number().int().nonnegative(),
+  })),
+});
+
+export async function syncProductVariantImages(input: unknown): Promise<ActionResult> {
+  const user = await requirePermission("products.manage");
+  assertPermission(user, "products.manage");
+
+  const parsed = variantImagesSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Проверьте фотографии варианта." };
+  }
+
+  const { variantId, images } = parsed.data;
+  if (new Set(images.map((image) => image.mediaId)).size !== images.length ||
+      images.filter((image) => image.isPrimary).length > 1) {
+    return { success: false, message: "Фотографии должны быть уникальны и иметь не более одного главного изображения." };
+  }
+
+  const variant = await prisma.productVariant.findUnique({
+    where: { id: variantId },
+    select: { productId: true, product: { select: { slug: true } } },
+  });
+  if (!variant) return { success: false, message: "Вариант не найден." };
+
+  const media = await prisma.media.findMany({
+    where: { id: { in: images.map((image) => image.mediaId) }, kind: "IMAGE" },
+    select: { id: true },
+  });
+  if (media.length !== images.length) {
+    return { success: false, message: "Одно или несколько изображений не найдены." };
+  }
+
+  await prisma.$transaction([
+    prisma.productVariantImage.deleteMany({ where: { variantId } }),
+    ...(images.length ? [prisma.productVariantImage.createMany({
+      data: images.map((image, index) => ({
+        variantId,
+        mediaId: image.mediaId,
+        alt: image.alt || null,
+        isPrimary: image.isPrimary,
+        sortOrder: index,
+      })),
+    })] : []),
+  ]);
+
+  revalidateProductPaths(variant.product.slug);
+  return { success: true };
+}
+
 export async function deleteProductVariant(variantId: string): Promise<ActionResult> {
   const user = await requirePermission("products.manage");
   assertPermission(user, "products.manage");

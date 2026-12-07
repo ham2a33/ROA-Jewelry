@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { ProductGallery } from "@/components/store/product/ProductGallery";
 import { ProductPurchasePanel } from "@/components/store/product/ProductPurchasePanel";
-import type { MediaRef } from "@/lib/media/types";
-import type { ProductPageData } from "@/types/product-page";
+import type { ProductPageData, ProductPageImage } from "@/types/product-page";
 
 type ProductGalleryPurchaseProps = {
   product: ProductPageData;
@@ -17,14 +16,14 @@ export function ProductGalleryPurchase({
   badge,
   storeName,
 }: ProductGalleryPurchaseProps) {
-  const [variantImage, setVariantImage] = useState<MediaRef | null>(null);
+  const [variantImages, setVariantImages] = useState<ProductPageImage[] | null>(null);
 
   return (
     <div className="mt-6 grid gap-10 lg:mt-8 lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start lg:gap-14 xl:gap-16">
       <ProductGallery
         images={product.images}
         productName={product.name}
-        variantImage={variantImage}
+        variantImages={variantImages}
       />
 
       <div className="lg:sticky lg:top-28 lg:self-start">
@@ -44,7 +43,7 @@ export function ProductGalleryPurchase({
           <ProductPurchasePanel
             badge={badge}
             product={product}
-            onSelectedVariantImageChange={setVariantImage}
+            onSelectedVariantImagesChange={setVariantImages}
           />
         </div>
       </div>

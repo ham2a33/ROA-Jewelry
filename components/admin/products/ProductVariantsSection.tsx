@@ -5,12 +5,14 @@ import { useState, useTransition } from "react";
 import { AdminCard } from "@/components/admin/ui/AdminPageHeader";
 import { AdminButton } from "@/components/admin/ui/AdminButton";
 import { MediaPickerField } from "@/components/admin/media/MediaPickerField";
+import { ProductVariantImagesSection } from "@/components/admin/products/ProductVariantImagesSection";
 import { runClientAction } from "@/lib/admin/client-action";
 import {
   deleteProductVariant,
   upsertProductVariant,
 } from "@/server/actions/admin/products";
 import type { AdminMediaPickerValue } from "@/types/admin-media";
+import type { ProductGalleryImage } from "@/types/admin-media";
 
 type VariantRow = {
   id?: string;
@@ -23,6 +25,7 @@ type VariantRow = {
   colorName: string;
   colorHex: string;
   image: AdminMediaPickerValue;
+  images: ProductGalleryImage[];
 };
 
 type ProductVariantsSectionProps = {
@@ -43,6 +46,7 @@ function emptyVariant(): VariantRow {
     colorName: "",
     colorHex: "#D4AF37",
     image: null,
+    images: [],
   };
 }
 
@@ -295,6 +299,13 @@ export function ProductVariantsSection({
             className="space-y-4 border-b border-neutral-200 pb-5 last:border-b-0"
           >
             {renderVariantEditor(variant, index)}
+            {variant.id ? (
+              <ProductVariantImagesSection
+                images={variant.images}
+                variantId={variant.id}
+                variantName={variant.name}
+              />
+            ) : null}
             {variant.id ? (
               <MediaPickerField
                 label={hasColorOptions ? "Фото этого цвета (необязательно)" : "Фото варианта (необязательно)"}

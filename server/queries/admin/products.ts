@@ -140,7 +140,13 @@ export async function getAdminProductById(id: string) {
       },
       variants: {
         orderBy: { sortOrder: "asc" },
-        include: { image: true },
+        include: {
+          image: true,
+          images: {
+            orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+            include: { media: true },
+          },
+        },
       },
       _count: { select: { orderItems: true } },
     },

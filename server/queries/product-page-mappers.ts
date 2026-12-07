@@ -37,6 +37,7 @@ type ProductVariantRecord = {
   sortOrder: number;
   isActive: boolean;
   image: MediaRecord | null;
+  images: ProductImageRecord[];
 };
 
 function sortImages(images: ProductImageRecord[]): ProductPageImage[] {
@@ -77,6 +78,7 @@ function mapVariant(variant: ProductVariantRecord): ProductPageVariant {
     colorName: variant.colorName,
     colorHex: variant.colorHex,
     image: toMediaRef(variant.image),
+    images: sortImages(variant.images),
     isActive: variant.isActive,
     sortOrder: variant.sortOrder,
   };
